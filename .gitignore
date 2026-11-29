@@ -1,0 +1,11 @@
+# Secrets - never upload the API key
+.env
+
+# Collected data and results (submitted separately, not published on GitHub)
+data/
+logs/
+
+# Python and Jupyter cache files
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
