@@ -44,6 +44,17 @@ def run_tests() -> None:
     assert s.stem("ሀገራችን", "am") == "ሀገር"
     # No cut when the remainder is not a word of the corpus (ተማ is not).
     assert s.stem("ከተማ", "am") == "ከተማ"
+
+    # Wrong merges seen in real YouTube comments (live trial, 2026-11-29):
+    real = make_stemmer({"ይህ": 5, "ይሁን": 2, "እናት": 4, "እናተም": 1, "ህዝብ": 4, "ህዝቡን": 2,
+                         "እናቷን": 1, "እናቴን": 1, "ልጅ": 5, "ልጇም": 1})
+    assert real.stem("ይሁን", "am") == "ይሁን"     # "let it be" is not ይህ "this"
+    assert real.stem("እናተም", "am") == "እናተም"   # ä is never left by a suffix
+    # ... while the correct merges from the same comments still work.
+    assert real.stem("ህዝቡን", "am") == "ህዝብ"
+    assert real.stem("እናቷን", "am") == "እናት"
+    assert real.stem("እናቴን", "am") == "እናት"
+    assert real.stem("ልጇም", "am") == "ልጅ"
     # Without the exception list ሰላም would become ሰላ ...
     assert s.stem("ሰላም", "am") == "ሰላ"
     # ... with it, the word is protected.

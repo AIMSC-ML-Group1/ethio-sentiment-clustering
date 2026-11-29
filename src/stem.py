@@ -58,6 +58,12 @@ AM_SUFFIXES = (
 )
 _ETH_RE = re.compile(r"^[ሀ-፿]")
 _U_ORDER, _BASE_ORDER = 1, 5  # vowel orders: 0 ä, 1 u, 2 i, 3 a, 4 e, 5 ə (base), 6 o, 7 wa
+# Vowels left on the last letter when a suffix melts into it: -u (ህዝቡን),
+# -i, -a (ሀገራችን), -e (እናቴን), -o (ልጆች), -wa (እናቷን). Never ä.
+_FUSED_ORDERS = {1, 2, 3, 4, 6, 7}
+# For two-letter remainders only the plural / possessive vowels are trusted
+# (ልጆች -> ልጅ). Short u-forms are often verbs: ይሁን "let it be" is not ይህ "this".
+_SHORT_FUSED_ORDERS = {3, 6, 7}
 
 EN_KEEP = frozenset({
     "news", "series", "species", "always", "perhaps", "various", "sometimes", "thus", "yes",
@@ -101,9 +107,12 @@ def amharic_candidates(word: str) -> list[str]:
         if word.endswith(suffix) and len(word) > len(suffix):
             rest = word[: -len(suffix)]
             out.append(rest)
-            base = to_base_form(rest)
-            if base:
-                out.append(base)
+            if _ETH_RE.match(rest[-1]):
+                order = _vowel_order(rest[-1])
+                allowed = _FUSED_ORDERS if len(rest) >= 3 else _SHORT_FUSED_ORDERS
+                base = to_base_form(rest) if order in allowed else None
+                if base:
+                    out.append(base)
     # Definite article melted into the last letter: ፕሮግራሙ -> ፕሮግራም.
     if len(word) >= 3 and _vowel_order(word[-1]) == _U_ORDER:
         base = to_base_form(word)
