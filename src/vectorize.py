@@ -25,9 +25,9 @@ Key ideas (and why)
   a group share, and keeps how they differ inside the group (tone, opinion).
   Cost: real sentiment differences BETWEEN videos are also reduced. The
   sentiment features below are not centered, so they keep that information.
-* Sentiment features: counts of positive / negative words and emojis and a
-  question flag. They are "sentiment indicators", not labels - the method
-  stays unsupervised.
+* Sentiment features: counts of positive / negative words and emojis
+  (a question flag is optional, see :func:`sentiment_block`). They are
+  "sentiment indicators", not labels - the method stays unsupervised.
 * PCA: reduces 768 numbers to about 50. Distances in very high dimensions
   are almost equal for all pairs, which hurts clustering.
 """
@@ -153,18 +153,32 @@ def _pca_block(E: np.ndarray, n_components: int, seed: int) -> np.ndarray:
     return Z / np.sqrt(total_var) if total_var > 0 else Z
 
 
-def sentiment_block(df: pd.DataFrame, weight: float) -> np.ndarray:
-    """Three sentiment indicator features, scaled to total variance = ``weight``.
+SENTIMENT_FEATURES = ("positive", "negative", "question")
 
-    Features: positive indicators (words + emojis), negative indicators,
-    question flag. Counts are log-scaled (the 5th heart adds less than the
-    1st) and standardized. ``weight`` is the importance of this block
-    relative to the embedding block (which has total variance 1).
+
+def sentiment_block(df: pd.DataFrame, weight: float, features: tuple[str, ...] | list[str] = ("positive", "negative")) -> np.ndarray:
+    """Sentiment indicator features, scaled to total variance = ``weight``.
+
+    Features: ``positive`` (sentiment words + emojis), ``negative``, and
+    optionally ``question`` (question flag). Counts are log-scaled (the 5th
+    heart adds less than the 1st) and standardized. ``weight`` is the
+    importance of this block relative to the embedding block (total variance 1).
+
+    The question flag is left out by default. On the real data it is true
+    for only ~10% of comments, and a rare yes/no feature becomes a huge
+    jump after standardizing, so all three algorithms split off "comments
+    with a question mark" as one cluster - including angry rhetorical
+    questions. The flag is still used to describe clusters.
     """
-    pos = np.log1p(df["lex_pos"].to_numpy(float) + df["emoji_pos"].to_numpy(float))
-    neg = np.log1p(df["lex_neg"].to_numpy(float) + df["emoji_neg"].to_numpy(float))
-    question = df["is_question"].to_numpy(float)
-    F = np.column_stack([pos, neg, question])
+    unknown = set(features) - set(SENTIMENT_FEATURES)
+    if unknown or not features:
+        raise ValueError(f"sentiment_features must be a non-empty subset of {SENTIMENT_FEATURES}, got {list(features)}")
+    columns = {
+        "positive": lambda: np.log1p(df["lex_pos"].to_numpy(float) + df["emoji_pos"].to_numpy(float)),
+        "negative": lambda: np.log1p(df["lex_neg"].to_numpy(float) + df["emoji_neg"].to_numpy(float)),
+        "question": lambda: df["is_question"].to_numpy(float),
+    }
+    F = np.column_stack([columns[f]() for f in features])
     std = F.std(axis=0)
     std[std == 0] = 1.0
     F = (F - F.mean(axis=0)) / std
@@ -243,7 +257,8 @@ def build_features(
     block = _pca_block(centered, n_comp, seed)
     if variant == "emb_centered":
         return block.astype(np.float32)
-    return np.hstack([block, sentiment_block(df, float(v.get("sentiment_weight", 0.5)))]).astype(np.float32)
+    features = tuple(v.get("sentiment_features", ("positive", "negative")))
+    return np.hstack([block, sentiment_block(df, float(v.get("sentiment_weight", 0.5)), features)]).astype(np.float32)
 
 
 def needs_embeddings(variants: list[str]) -> bool:

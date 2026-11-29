@@ -143,8 +143,10 @@ def run_tests() -> None:
         analysis, X = pipeline.stage_vectorize(cfg, encoder=fake_encoder)
         assert len(analysis) == len(X) and set(analysis["language"]) <= {"am", "en"}
         assert np.isfinite(X).all()
+        # 20 PCA components + the two default indicators (positive, negative).
+        assert X.shape[1] == 22, X.shape
 
-        sample = pipeline.stage_annotation_sample(cfg)
+        sample =pipeline.stage_annotation_sample(cfg)
         assert sample["label"].fillna("").eq("").all() and "cluster" not in " ".join(sample.columns)
 
         results = pipeline.stage_cluster(cfg)

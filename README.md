@@ -175,10 +175,17 @@ Every stage starts from saved files, so any stage can be re-run alone.
    differences *between* videos are reduced in the embedding part; the
    sentiment features keep them. The ablation table shows the effect
    (`nmi_with_language`, `nmi_with_video`).
-7. **Sentiment indicator features** (word list + emoji counts + question
-   flag). These are indicators, not labels, so the method stays unsupervised.
+7. **Sentiment indicator features** (positive and negative word + emoji
+   counts). These are indicators, not labels, so the method stays unsupervised.
    Their weight (`sentiment_weight: 0.5`) was fixed in advance. If you change
-   it after seeing ARI, say so in the report.
+   it after seeing ARI, say so in the report. A question flag was also used
+   at first, but on the real data it made every algorithm split off "comments
+   with a question mark" as one cluster; it was removed before any labels
+   existed (evidence in `config.yaml`, `sentiment_features`) and is now used
+   only to describe clusters. **Report this change and the evidence.**
+   Note also that the embeddings alone do not separate sentiment (the
+   `emb_centered` row of the ablation table): the indicators drive the
+   sentiment structure, which is a finding to discuss.
 8. **Light, corpus-checked stemming** (`src/stem.py`) for TF-IDF, top terms
    and word clouds. Amharic prefixes (የ, ለ, በ, ከ, ስለ, እንደ …) and suffixes
    (-ን, -ው, -ዎች, -ችን …) are removed only if the remaining stem is itself a

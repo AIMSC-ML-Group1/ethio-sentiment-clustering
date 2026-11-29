@@ -112,6 +112,15 @@ vectorize:
   center_by_video: true
   min_group_size: 20            # smaller groups are not centered
   sentiment_weight: 0.5         # importance of sentiment features vs embeddings (fixed BEFORE looking at results)
+  # Which indicators enter the feature matrix: positive, negative, question.
+  # "question" was dropped on 2026-11-30, BEFORE any manual labels existed,
+  # after the first real run (6,927 comments): with it, all three algorithms
+  # split off exactly the comments containing a question (681, many of them
+  # angry rhetorical questions), and the rest did not separate. Without it
+  # (internal measures only): silhouette 0.135 -> 0.191, K-Means/agglomerative
+  # agreement (NMI) 0.42 -> 0.64, and clusters with all-positive, all-negative
+  # and mostly-no indicators. The flag is still used to describe clusters.
+  sentiment_features: [positive, negative]
   tfidf:
     ngram_min: 2
     ngram_max: 4
