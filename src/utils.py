@@ -102,6 +102,20 @@ def load_csv(path: str | Path) -> pd.DataFrame:
     return pd.read_csv(path, encoding=CSV_ENCODING, dtype=dtypes, keep_default_na=False, na_values=[""])
 
 
+def video_url(video_id: str) -> str:
+    """Public watch link of a YouTube video."""
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
+def add_video_urls(df: pd.DataFrame) -> pd.DataFrame:
+    """Fill the ``video_url`` column where it is missing (raw files saved before it existed)."""
+    out = df.copy()
+    current = out["video_url"] if "video_url" in out.columns else pd.Series("", index=out.index, dtype=object)
+    missing = current.isna() | (current.astype(str).str.strip() == "")
+    out["video_url"] = current.where(~missing, out["video_id"].astype(str).map(video_url))
+    return out
+
+
 def save_json(obj: Any, path: str | Path) -> Path:
     """Write a dictionary to a readable JSON file (Amharic kept as letters)."""
     path = Path(path)

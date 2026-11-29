@@ -125,6 +125,8 @@ def run_tests() -> None:
         assert report["remaining"].iloc[-1] == len(cleaned) < len(raw)
         assert not cleaned["text"].str.contains("t.me").any(), "spam must be removed"
         assert cleaned["text"].map(lambda t: t.strip() != "").all()
+        # The invented raw rows have no video_url: cleaning must fill it in.
+        assert cleaned["video_url"].str.startswith("https://www.youtube.com/watch?v=").all()
 
         with_lang, lang_table = pipeline.stage_langid(cfg)
         assert {"am", "en"} <= set(with_lang["language"])

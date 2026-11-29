@@ -32,7 +32,7 @@ from .textutils import (
     collapse_whitespace,
     count_scripts,
 )
-from .utils import get_logger
+from .utils import add_video_urls, get_logger
 
 logger = get_logger("clean")
 
@@ -85,7 +85,7 @@ def clean_comments(raw: pd.DataFrame, cfg: dict[str, Any]) -> tuple[pd.DataFrame
     """
     c = cfg.get("cleaning", {})
     spam_cfg = c.get("spam", {})
-    df = raw.copy()
+    df = add_video_urls(raw) if "video_id" in raw.columns else raw.copy()
     report: list[dict[str, Any]] = [{"step": "0. raw dataset", "removed": 0, "remaining": len(df)}]
 
     def record(step: str, keep: pd.Series) -> pd.DataFrame:

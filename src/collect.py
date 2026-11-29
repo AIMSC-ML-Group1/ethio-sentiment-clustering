@@ -35,7 +35,7 @@ import pandas as pd
 from googleapiclient.errors import HttpError
 
 from .config import get_api_key
-from .utils import get_logger, load_csv, save_csv, save_json, utc_now
+from .utils import add_video_urls, get_logger, load_csv, save_csv, save_json, utc_now, video_url
 
 logger = get_logger("collect")
 
@@ -48,6 +48,7 @@ RAW_COLUMNS: list[str] = [
     "source",               # media channel name, e.g. "EBC"
     "channel_id",           # ID of the MEDIA channel (not of the commenter)
     "video_id",             # ID of the video the comment belongs to
+    "video_url",            # link to the video (source information for the dataset)
     "video_title",
     "video_published_at",
     "video_category_id",    # YouTube category number, e.g. 25 = News & Politics
@@ -265,6 +266,7 @@ def _comment_row(
         "source": channel["name"],
         "channel_id": channel["channel_id"],
         "video_id": video["video_id"],
+        "video_url": video_url(video["video_id"]),
         "video_title": video.get("title", ""),
         "video_published_at": video.get("published_at", ""),
         "video_category_id": video.get("category_id", ""),
@@ -354,7 +356,7 @@ def merge_raw_files(by_video_dir: Path) -> pd.DataFrame:
     if not files:
         return pd.DataFrame(columns=RAW_COLUMNS)
     df = pd.concat([load_csv(f) for f in files], ignore_index=True)
-    df = df.reindex(columns=RAW_COLUMNS)
+    df = add_video_urls(df.reindex(columns=RAW_COLUMNS))  # files saved before video_url existed
     return df.drop_duplicates(subset="comment_id", keep="first").reset_index(drop=True)
 
 
@@ -365,7 +367,7 @@ def build_collection_log(df: pd.DataFrame, cfg: dict[str, Any], run_info: dict[s
         videos.append(
             {
                 "video_id": video_id,
-                "video_url": f"https://www.youtube.com/watch?v={video_id}",
+                "video_url": video_url(video_id),
                 "source": group["source"].iloc[0],
                 "video_title": group["video_title"].iloc[0],
                 "video_published_at": group["video_published_at"].iloc[0],
