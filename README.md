@@ -215,7 +215,22 @@ stop, resume) with a fake API; every stage from cleaning to figures with
 invented comments; the notebook from top to bottom with the TF-IDF variant;
 running time and memory with 9,000 rows.
 
-**Not tested** (no internet access for these during development): the live
-YouTube API, downloading and running the real embedding model, and the
-optional GlotLID language model. Expect the first real run to need small
-fixes; run a small trial first (`videos_per_channel: 1`).
+**Tested live on 2026-11-29:**
+- **YouTube Data API:** all six channels resolved, videos listed, comments
+  downloaded with every column filled (trial: 1 video per channel, 50
+  comments, 20 quota units). The real Amharic comments were also used to
+  check the stemmer; two wrong merges found there were fixed.
+- **Comment counts:** a survey of 500 recent uploads per channel showed the
+  first settings would give only ~3,600 comments. `config.yaml` was changed
+  (see the comment there); the new estimate is ~10,100 raw comments.
+- **Embedding model:** `intfloat/multilingual-e5-base` downloaded (~1.1 GB)
+  and ran on CPU, then the whole pipeline ran to the figures. The scores in
+  that run are meaningless: it used invented, template-based comments.
+  Expect the encoding step to take several minutes on a CPU; use a T4 GPU
+  in Colab.
+
+**Not tested:** the optional GlotLID language model, and a full-size
+collection. If you run a trial, set `max_comments_per_video` to its real
+value: finished videos are never downloaded again, so a trial with a lower
+limit would leave those videos short in the real run. Deleting
+`data/raw/by_video/` starts the collection from scratch.
