@@ -21,6 +21,11 @@ LOGGER_NAME = "ethio"
 
 # Columns that look like numbers but must stay text (IDs can be "1e5", "007").
 _ID_COLUMNS = ("comment_id", "video_id", "parent_id", "channel_id", "video_category_id")
+# Text columns that can be completely empty (e.g. "label" before anyone has
+# labelled). pandas would read an all-empty column as numbers (float), and
+# filling it with "" then fails in newer pandas versions.
+_TEXT_COLUMNS = ("text", "text_embed", "text_tokens", "text_stem", "text_tfidf",
+                 "label", "note", "notes", "true_language")
 
 
 def setup_logging(log_file: str | Path | None = None, level: int = logging.INFO) -> logging.Logger:
@@ -98,7 +103,7 @@ def load_csv(path: str | Path) -> pd.DataFrame:
     if not path.exists():
         raise FileNotFoundError(f"CSV file not found: {path}")
     header = pd.read_csv(path, encoding=CSV_ENCODING, nrows=0)
-    dtypes = {c: str for c in _ID_COLUMNS if c in header.columns}
+    dtypes = {c: str for c in _ID_COLUMNS + _TEXT_COLUMNS if c in header.columns}
     return pd.read_csv(path, encoding=CSV_ENCODING, dtype=dtypes, keep_default_na=False, na_values=[""])
 
 
