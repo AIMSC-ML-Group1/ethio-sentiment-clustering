@@ -180,6 +180,22 @@ def run_tests() -> None:
         assert {"cluster_kmeans", "sentiment_kmedoids", "sentiment", "topic", "month"} <= set(final.columns)
         assert final["topic"].nunique() >= 3
 
+        # ---- submission package ------------------------------------------ #
+        from src.document import write_data_collection_doc
+        from src.export import export_submission
+
+        write_data_collection_doc(cfg)
+        zip_path = export_submission(cfg, out_dir=tmp / "submission")
+        assert zip_path.exists()
+        exported = load_csv(tmp / "submission" / "dataset" / "comments_dataset.csv")
+        assert len(exported) == len(cleaned) and exported["analysed"].sum() == len(final)
+        assert {"video_url", "language", "sentiment_kmeans"} <= set(exported.columns)
+        readiness = (tmp / "submission" / "READINESS.md").read_text(encoding="utf-8")
+        assert "| TODO | At least 5,000 comments collected" in readiness  # 4,000 invented rows
+        assert "| OK | At least 3 sources / channels" in readiness
+        assert "| OK | Data collection documentation" in readiness
+        assert (tmp / "submission" / "data_collection.md").exists()
+
         # ---- the TF-IDF-only route (no embedding model at all) ------------ #
         cfg2 = copy.deepcopy(cfg)
         cfg2["vectorize"]["main_variant"] = "tfidf"

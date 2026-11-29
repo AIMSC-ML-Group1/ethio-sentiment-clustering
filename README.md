@@ -22,9 +22,13 @@ three clusters with three algorithms, names the clusters Positive / Negative
 5. Set `RUN_COLLECTION = True` in step 1 and run the cells from top to bottom.
 6. At step 6a, label the annotation sample (set `START_LABELLING = True`).
 7. Re-run steps 7 to 10 after labelling.
+8. Save the report and slides in `reports/` (PDF, DOCX or PPTX) and run the
+   last notebook cell. It builds `submission/` and `submission.zip`, and
+   `submission/READINESS.md` lists any requirement that is still TODO.
 
 On a laptop: `pip install -r requirements.txt`, copy `.env.example` to `.env`
-and put the key there, then use the notebook or `python run_pipeline.py --collect`.
+and put the key there, then use the notebook or `python run_pipeline.py --collect`
+(`--export` builds the submission package at the end; `--export-only` does only that).
 
 ### Check the code without a key or internet
 
@@ -84,7 +88,8 @@ ethio-sentiment-clustering/
 │   ├── visualize.py          stage 9  all figures
 │   ├── annotate.py           labelling buttons for the notebook
 │   ├── document.py           writes reports/data_collection.md
-│   └── pipeline.py           connects the stages through saved files
+│   ├── pipeline.py           connects the stages through saved files
+│   └── export.py             builds the submission package and readiness checks
 ├── resources/
 │   ├── stopwords_am.txt, stopwords_om.txt, stem_exceptions.txt
 │   ├── sentiment_lexicon.csv, emoji_polarity.csv

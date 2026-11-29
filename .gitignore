@@ -4,6 +4,8 @@
 # Collected data and results (submitted separately, not published on GitHub)
 data/
 logs/
+submission/
+submission.zip
 
 # Python and Jupyter cache files
 __pycache__/
