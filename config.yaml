@@ -1,0 +1,135 @@
+# =============================================================================
+# config.yaml - every parameter of the project lives here.
+# Change values here, never inside the Python code.
+# =============================================================================
+
+project:
+  seed: 42                      # one random seed used by every random step
+
+paths:                          # all paths are relative to this file's folder
+  raw_dir: data/raw
+  interim_dir: data/interim
+  processed_dir: data/processed
+  annotation_dir: data/annotation
+  figures_dir: reports/figures
+  tables_dir: reports/tables
+  log_file: logs/pipeline.log
+
+collection:
+  platform: YouTube
+
+  # At least 3 channels are required by the assignment. 5-6 is better.
+  # How to find a handle: open the channel page in a browser and copy the
+  # part of the address that starts with "@".
+  # You may give "channel_id" (starts with "UC") instead of "handle".
+  # Optional: "video_ids: [id1, id2]" to choose the videos yourself.
+  channels:
+    - name: EBC
+      handle: "@EBCworld"
+    - name: EBS TV
+      handle: "@ebstvworldwide"
+    # - name: Fana Broadcasting
+    #   handle: "@PUT_HANDLE_HERE"
+    # - name: Amhara Media Corporation
+    #   handle: "@PUT_HANDLE_HERE"
+    # - name: ESAT
+    #   handle: "@PUT_HANDLE_HERE"
+    # - name: Ethio Forum
+    #   handle: "@PUT_HANDLE_HERE"
+
+  # Video selection rule (documented in the collection log):
+  # look at the newest `scan_recent_videos` uploads of each channel, keep
+  # videos with at least `min_comments_per_video` comments, then take the
+  # `videos_per_channel` videos with the most comments.
+  scan_recent_videos: 100
+  videos_per_channel: 10
+  min_comments_per_video: 50
+
+  max_comments_per_video: 200   # 6 channels x 10 videos x 200 = 12,000
+  include_replies: false        # true = also keep the replies the API returns
+  comment_order: time           # "time" (newest first) or "relevance"
+
+  quota_budget: 2000            # stop after this many API units (daily limit: 10,000)
+  max_retries: 5                # retries for temporary network / server errors
+
+cleaning:
+  min_letters: 2                # fewer letters and no emoji = no real content
+  duplicate_scope: global       # "global" = same text anywhere; "video" = only inside one video
+  spam:
+    drop_if_url: true           # comments with links are almost always promotion
+    drop_if_phone: true
+    max_char_share: 0.7         # one character is >70% of the comment = flooding
+    promo_keywords:
+      - "t.me/"
+      - "wa.me/"
+      - "my channel"
+      - "subscribe to my"
+      - "subscribe my"
+      - "check my"
+      - "dm me"
+      - "inbox me"
+      - "ቻናሌን"
+      - "ሰብስክራይብ አድርጉልኝ"
+
+langid:
+  use_glotlid: false            # true = also use the GlotLID model for Latin-script text
+  glotlid_min_probability: 0.6  #        (needs: pip install fasttext-wheel huggingface_hub)
+
+analysis:
+  # Only these languages are clustered. You must be able to READ them to
+  # interpret and validate the clusters. Other languages stay in the dataset.
+  languages: [am, en]
+  min_tokens: 1                 # comments with no word left after cleaning are not clustered
+
+vectorize:
+  main_variant: emb_centered_sent     # tfidf | emb_raw | emb_centered | emb_centered_sent
+  ablation_variants: [tfidf, emb_raw, emb_centered, emb_centered_sent]
+  embedding_model: intfloat/multilingual-e5-base
+  text_prefix: "query: "        # the E5 models expect this prefix
+  batch_size: 64
+  max_seq_length: 128
+  pca_components: 50
+  center_by_language: true
+  center_by_video: true
+  min_group_size: 20            # smaller groups are not centered
+  sentiment_weight: 0.5         # importance of sentiment features vs embeddings (fixed BEFORE looking at results)
+  tfidf:
+    ngram_min: 2
+    ngram_max: 4
+    min_df: 5
+    max_df: 0.5
+    max_features: 30000
+    svd_components: 100
+
+clustering:
+  n_clusters: 3                 # required by the assignment
+  kmeans_n_init: 10
+  linkage: ward
+  max_points_pairwise: 12000    # above this, K-Medoids and hierarchical use a random sample
+
+evaluation:
+  annotation_sample_size: 300
+  scalability_sizes: [500, 1000, 2000, 5000]
+  silhouette_sample: 10000
+
+interpret:
+  main_algorithm: kmeans        # the algorithm used for the detailed analysis
+  top_terms: 15
+  n_representative: 10
+  # After you READ the representative comments you may correct the automatic
+  # mapping here, for example: {0: positive, 1: neutral, 2: negative}
+  manual_mapping: null
+  # Topic of a video = first group whose keyword appears in the video title.
+  # If nothing matches, the YouTube category name is used. Edit freely.
+  topics:
+    Sports: ["ስፖርት", "እግር ኳስ", "ዋንጫ", "ሊግ", "sport", "football", "premier league"]
+    Religion: ["መዝሙር", "ስብከት", "ቤተክርስቲያን", "መስጂድ", "ኦርቶዶክስ", "እስልምና", "sibket", "mezmur"]
+    Music & Entertainment: ["ሙዚቃ", "ዘፈን", "ድራማ", "ፊልም", "ኮሜዲ", "music", "drama", "comedy", "film"]
+    Economy: ["ኢኮኖሚ", "ዋጋ", "ንግድ", "ባንክ", "ኑሮ", "ዶላር", "economy", "inflation", "bank"]
+    Politics & Security: ["መንግስት", "ምርጫ", "ፓርቲ", "ጠቅላይ ሚኒስትር", "ጦርነት", "ሰላም", "ፓርላማ", "ፖለቲካ", "politic", "government", "election", "war", "peace"]
+
+visualize:
+  dpi: 150
+  tsne_sample: 4000
+  tsne_perplexity: 30
+  min_comments_per_month: 30    # months with fewer comments are not drawn

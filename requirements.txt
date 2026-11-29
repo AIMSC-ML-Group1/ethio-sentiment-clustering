@@ -1,0 +1,25 @@
+# Install with:  pip install -r requirements.txt
+# Minimum versions. The notebook's last step writes requirements-frozen.txt
+# with the EXACT versions that were used - submit that file too.
+
+# Data collection
+google-api-python-client>=2.100
+python-dotenv>=1.0
+pyyaml>=6.0
+
+# Data and machine learning
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+scikit-learn>=1.3
+sentence-transformers>=2.7     # multilingual sentence embeddings (installs PyTorch)
+kmedoids>=0.4                  # K-Medoids with the FasterPAM algorithm
+
+# Figures and notebook
+matplotlib>=3.7
+wordcloud>=1.9
+ipywidgets>=7.7
+
+# Optional (only if langid.use_glotlid is true):
+# fasttext-wheel
+# huggingface_hub
