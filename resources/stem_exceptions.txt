@@ -1,0 +1,11 @@
+# Words that are never stemmed (one per line; # starts a comment).
+# Add a word here when reports/tables/stemming_groups.csv shows that its
+# stem joins two different meanings. Same-sound letters are normalized
+# automatically, so ዓለም and አለም are the same entry.
+#
+# REVIEW THIS LIST after the first real run: it is only a starting point.
+
+ዓለም        # "world" - would become አለ "there is"
+ሰላም        # "peace" - protect the most common greeting
+በርቱ        # "be strong" (praise) - would become በር "door"
+news        # not the plural of "new"

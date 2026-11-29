@@ -27,7 +27,10 @@ lists the reasons and the rejected alternatives.
 
 ## 4. Preprocessing and text representation (2 pages)
 - Amharic normalization of same-sound letters (give 2-3 examples).
-- Tokenization, stop words (negations kept), why no stemming.
+- Tokenization, stop words (negations kept).
+- Stemming: corpus-checked affix removal and why the corpus check is needed.
+  **Table:** 5-10 rows of `stemming_groups.csv`; compare `tfidf` with
+  `tfidf_nostem` in `ablation.csv`.
 - Two text versions and why.
 - Sentiment indicators: your word list and the emoji list (put the full
   lists in an appendix).

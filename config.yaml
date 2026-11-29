@@ -75,6 +75,11 @@ langid:
   use_glotlid: false            # true = also use the GlotLID model for Latin-script text
   glotlid_min_probability: 0.6  #        (needs: pip install fasttext-wheel huggingface_hub)
 
+preprocess:
+  stemming: true                # light Amharic / English stemming for TF-IDF, top terms and word clouds
+  stem_min_count: 2             # a stem is accepted only if it occurs this often as a word of its own
+                                # never-stem list: resources/stem_exceptions.txt
+
 analysis:
   # Only these languages are clustered. You must be able to READ them to
   # interpret and validate the clusters. Other languages stay in the dataset.
@@ -82,8 +87,8 @@ analysis:
   min_tokens: 1                 # comments with no word left after cleaning are not clustered
 
 vectorize:
-  main_variant: emb_centered_sent     # tfidf | emb_raw | emb_centered | emb_centered_sent
-  ablation_variants: [tfidf, emb_raw, emb_centered, emb_centered_sent]
+  main_variant: emb_centered_sent     # tfidf | tfidf_nostem | emb_raw | emb_centered | emb_centered_sent
+  ablation_variants: [tfidf_nostem, tfidf, emb_raw, emb_centered, emb_centered_sent]
   embedding_model: intfloat/multilingual-e5-base
   text_prefix: "query: "        # the E5 models expect this prefix
   batch_size: 64

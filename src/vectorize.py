@@ -9,7 +9,8 @@ others are compared in an ablation table (an ablation removes one idea at a
 time to see what each idea contributes).
 
     tfidf              TF-IDF on character n-grams, reduced with SVD (baseline)
-    emb_raw            sentence embeddings, reduced with PCA
+    tfidf_nostem       the same on the tokens BEFORE stemming (shows what stemming adds)
+    emb_raw           sentence embeddings, reduced with PCA
     emb_centered       embeddings minus the language mean and the video mean
     emb_centered_sent  emb_centered plus sentiment indicator features  (main)
 
@@ -46,7 +47,8 @@ from .utils import get_logger
 
 logger = get_logger("vectorize")
 
-VARIANTS = ("tfidf", "emb_raw", "emb_centered", "emb_centered_sent")
+VARIANTS = ("tfidf", "tfidf_nostem", "emb_raw", "emb_centered", "emb_centered_sent")
+TFIDF_COLUMNS = {"tfidf": "text_tfidf", "tfidf_nostem": "text_tokens"}  # variants without embeddings
 Encoder = Callable[[list[str]], np.ndarray]
 
 
@@ -169,14 +171,17 @@ def sentiment_block(df: pd.DataFrame, weight: float) -> np.ndarray:
     return F * np.sqrt(weight / F.shape[1])
 
 
-def tfidf_features(df: pd.DataFrame, cfg: dict[str, Any], seed: int) -> np.ndarray:
+def tfidf_features(df: pd.DataFrame, cfg: dict[str, Any], seed: int, column: str = "text_tfidf") -> np.ndarray:
     """Baseline: TF-IDF on character n-grams, then SVD (this pair is called LSA).
 
     Character n-grams (2 to 4 letters) are used instead of words because
     Amharic words change form a lot; n-grams match the shared word parts.
+    ``column`` is ``text_tfidf`` (stemmed if stemming is on) or
+    ``text_tokens`` (never stemmed). Tables made before stemming existed
+    have only ``text_tfidf``, which is then used for both.
     """
     t = cfg["vectorize"].get("tfidf", {})
-    texts = df["text_tfidf"].fillna("").astype(str)
+    texts = df[column if column in df.columns else "text_tfidf"].fillna("").astype(str)
     n_docs = len(texts)
     min_df = int(t.get("min_df", 5)) if n_docs >= 200 else 1
     vec = TfidfVectorizer(
@@ -217,8 +222,8 @@ def build_features(
     v = cfg["vectorize"]
     seed = int(cfg["project"]["seed"])
 
-    if variant == "tfidf":
-        return tfidf_features(df, cfg, seed)
+    if variant in TFIDF_COLUMNS:
+        return tfidf_features(df, cfg, seed, TFIDF_COLUMNS[variant])
     if embeddings is None:
         raise ValueError(f"Variant '{variant}' needs embeddings.")
     if len(embeddings) != len(df):
@@ -243,4 +248,4 @@ def build_features(
 
 def needs_embeddings(variants: list[str]) -> bool:
     """True if at least one of the variants uses the embedding model."""
-    return any(v != "tfidf" for v in variants)
+    return any(v not in TFIDF_COLUMNS for v in variants)

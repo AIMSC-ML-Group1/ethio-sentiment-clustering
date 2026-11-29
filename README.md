@@ -31,6 +31,7 @@ and put the key there, then use the notebook or `python run_pipeline.py --collec
 ```
 python tests/test_collect_offline.py     # collection logic with a fake API
 python tests/test_pipeline_offline.py    # the whole pipeline with invented comments
+python tests/test_stem.py                # stemming rules on hand-made examples
 ```
 
 Both must print `... TESTS PASSED`. The invented comments exist only inside a
@@ -44,6 +45,7 @@ temporary folder that is deleted afterwards. **Never submit them as data.**
 |---|---|---|
 | Add channel handles | `config.yaml` → `collection.channels` | 10 min |
 | Review the Amharic stop words | `resources/stopwords_am.txt` | 15 min |
+| Check the joined word forms; add wrong ones to the never-stem list | `reports/tables/stemming_groups.csv` → `resources/stem_exceptions.txt` | 15 min |
 | Review and extend the sentiment word list | `resources/sentiment_lexicon.csv` | 30 min |
 | Label 300 comments (minimum 200) | notebook step 6a | 2.5 h |
 | Read the representative comments and confirm the cluster → sentiment mapping | notebook step 7 | 30 min |
@@ -74,6 +76,7 @@ ethio-sentiment-clustering/
 │   ├── clean.py              stage 2  empty rows, spam, duplicates
 │   ├── langid.py             stage 3  script and language detection
 │   ├── preprocess.py         stage 4  normalization, tokens, stop words, indicators
+│   ├── stem.py               stage 4  light Amharic / English stemming (corpus-checked)
 │   ├── vectorize.py          stage 5  embeddings, centering, PCA, TF-IDF
 │   ├── cluster.py            stage 6  the three clustering algorithms
 │   ├── interpret.py          stage 7  cluster analysis and sentiment mapping
@@ -83,7 +86,7 @@ ethio-sentiment-clustering/
 │   ├── document.py           writes reports/data_collection.md
 │   └── pipeline.py           connects the stages through saved files
 ├── resources/
-│   ├── stopwords_am.txt, stopwords_om.txt
+│   ├── stopwords_am.txt, stopwords_om.txt, stem_exceptions.txt
 │   ├── sentiment_lexicon.csv, emoji_polarity.csv
 │   └── fonts/                Ethiopic font for figures (open licence)
 ├── tests/                    offline tests (fake API, invented comments)
@@ -147,9 +150,14 @@ Every stage starts from saved files, so any stage can be re-run alone.
    flag). These are indicators, not labels, so the method stays unsupervised.
    Their weight (`sentiment_weight: 0.5`) was fixed in advance. If you change
    it after seeing ARI, say so in the report.
-8. **No stemming.** Embedding models split words into sub-word pieces; the
-   TF-IDF baseline uses character n-grams. Rejected: HornMorpho (heavy to
-   install, slow) for a four-day project.
+8. **Light, corpus-checked stemming** (`src/stem.py`) for TF-IDF, top terms
+   and word clouds. Amharic prefixes (የ, ለ, በ, ከ, ስለ, እንደ …) and suffixes
+   (-ን, -ው, -ዎች, -ችን …) are removed only if the remaining stem is itself a
+   word in the collected comments, so root words like ሰላም and ከተማ are not
+   cut. English gets plural / -ed / -ing handling the same way. The embedding
+   model gets full words (it splits them into sub-word pieces itself). The
+   ablation compares `tfidf` with `tfidf_nostem`. Rejected: HornMorpho (heavy
+   to install, slow) and fixed-rule light stemmers without a corpus check.
 9. **Same matrix, same distance, k = 3 for all algorithms.** Ward linkage for
    hierarchical clustering because it minimizes the same kind of objective as
    K-Means. Rejected: average / complete linkage (one giant cluster on text).

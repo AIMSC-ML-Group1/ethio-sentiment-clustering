@@ -42,7 +42,7 @@ from sklearn.metrics import (
 
 from .cluster import ALGORITHMS, run_algorithm, run_kmeans
 from .utils import get_logger, load_csv, save_csv
-from .vectorize import build_features
+from .vectorize import build_features, needs_embeddings
 
 logger = get_logger("evaluate")
 
@@ -259,7 +259,7 @@ def compare_representations(
 
     rows = []
     for variant in cfg["vectorize"].get("ablation_variants", []):
-        if variant != "tfidf" and embeddings is None:
+        if needs_embeddings([variant]) and embeddings is None:
             continue
         X = build_features(df, cfg, variant, embeddings)
         labels = run_kmeans(X, k, seed, int(cfg["clustering"].get("kmeans_n_init", 10))).labels

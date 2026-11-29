@@ -133,7 +133,12 @@ def run_tests() -> None:
         assert (with_lang.loc[with_lang["text"].str.contains("Galatoomaa"), "language"] == "om").all()
 
         pre = pipeline.stage_preprocess(cfg)
-        assert {"text_embed", "text_tfidf", "lex_pos", "lex_neg", "emoji_pos", "is_question"} <= set(pre.columns)
+        assert {"text_embed", "text_tokens", "text_stem", "text_tfidf", "lex_pos", "lex_neg", "emoji_pos",
+                "is_question"} <= set(pre.columns)
+        # One stem per token, and stemming must actually join some forms.
+        assert (pre["text_tokens"].str.split().str.len() == pre["text_stem"].str.split().str.len()).all()
+        groups = load_csv(cfg["paths"]["tables_dir"] / "stemming_groups.csv")
+        assert len(groups) > 0 and (groups["n_forms"] >= 2).all()
 
         analysis, X = pipeline.stage_vectorize(cfg, encoder=fake_encoder)
         assert len(analysis) == len(X) and set(analysis["language"]) <= {"am", "en"}
@@ -164,7 +169,7 @@ def run_tests() -> None:
         ev = pipeline.stage_evaluate(cfg)
         m = ev["metrics"].set_index("algorithm")
         assert {"silhouette", "davies_bouldin", "calinski_harabasz", "ari", "nmi", "seconds"} <= set(m.columns)
-        assert len(ev["ablation"]) == 4 and len(ev["scalability"]) == 9
+        assert len(ev["ablation"]) == 5 and len(ev["scalability"]) == 9
         print("\n", ev["metrics"].to_string(index=False))
         print("\n", ev["ablation"].to_string(index=False))
 

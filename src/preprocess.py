@@ -3,8 +3,12 @@
 Takes in : the table with language columns.
 Returns  : the same table with new columns
            text_embed   lightly cleaned text for the embedding model
-           text_tfidf   normalized tokens without stop words (TF-IDF, word clouds)
-           n_tokens     number of tokens left in text_tfidf
+           text_tokens  normalized tokens without stop words (not stemmed)
+           text_stem    the stem of every token in text_tokens (same order)
+           text_tfidf   the tokens used for TF-IDF, top terms and word clouds:
+                        stems without stop words if stemming is on, else text_tokens
+           n_tokens     number of tokens in text_tokens (the same with or
+                        without stemming, so both select the same comments)
            n_emoji, emoji_pos, emoji_neg     emoji counts by polarity
            lex_pos, lex_neg                  sentiment word counts
            is_question                       1 if the comment is a question
@@ -24,11 +28,11 @@ would be two different words. Each group is mapped to one letter.
 
 Stemming
 --------
-Not applied. Amharic words carry prefixes and suffixes, but a wrong stemmer
-damages words, and a morphological analyzer (HornMorpho) is slow and heavy
-to install. Instead the TF-IDF step uses character n-grams (short letter
-sequences), which match word parts without a stemmer. The embedding model
-splits words into sub-word pieces by itself.
+Light stemming checked against the corpus (see ``stem.py``): a prefix or
+suffix is removed only if what remains is itself a word in the collected
+comments. Controlled by ``preprocess.stemming`` in config.yaml; the
+ablation variant ``tfidf_nostem`` measures what it changes. The embedding
+model gets the full text, because it splits words into sub-word pieces itself.
 """
 from __future__ import annotations
 
@@ -40,6 +44,7 @@ from typing import Any
 import pandas as pd
 
 from .config import PROJECT_ROOT
+from .stem import CorpusStemmer, read_exceptions
 from .textutils import (
     ETHIOPIC_DIGIT_RE,
     ETHIOPIC_LETTERS,
@@ -148,6 +153,7 @@ def load_resources(resources_dir: str | Path | None = None) -> dict[str, Any]:
     emo = pd.read_csv(rdir / "emoji_polarity.csv", encoding="utf-8-sig", keep_default_na=False)
     res["emoji_pos"] = set(emo.loc[emo["polarity"] == "positive", "emoji"])
     res["emoji_neg"] = set(emo.loc[emo["polarity"] == "negative", "emoji"])
+    res["stem_exceptions"] = read_exceptions(rdir / "stem_exceptions.txt", normalize_amharic)
     return res
 
 
@@ -243,19 +249,32 @@ def remove_stopwords(tokens: list[str], language: str, res: dict[str, Any]) -> l
 def preprocess_comments(df: pd.DataFrame, cfg: dict[str, Any], resources: dict[str, Any] | None = None) -> pd.DataFrame:
     """Create both text versions and the sentiment indicator columns."""
     res = resources or load_resources()
+    pcfg = cfg.get("preprocess", {}) or {}
+    use_stems = bool(pcfg.get("stemming", True))
     out = df.copy()
+    texts, languages = out["text"].astype(str).tolist(), out["language"].astype(str).tolist()
+    norms = [normalize_for_matching(t) for t in texts]
+    all_tokens = [tokenize(n) for n in norms]
+
+    # The stemmer's vocabulary is the whole corpus (first pass), so a stem
+    # is accepted only if it is a word somewhere in the collected comments.
+    stemmer = CorpusStemmer(all_tokens, int(pcfg.get("stem_min_count", 2)), res.get("stem_exceptions", ()))
+
     rows: list[dict[str, Any]] = []
-    for text, language in zip(out["text"].astype(str), out["language"]):
-        norm = normalize_for_matching(text)
-        tokens = tokenize(norm)
+    for text, language, norm, tokens in zip(texts, languages, norms, all_tokens):
         kept = remove_stopwords(tokens, language, res)
+        stems = stemmer.stem_tokens(kept, language)
+        # A stem can be a stop word (የዛሬው -> ዛሬ), so stop words are removed again.
+        tfidf_tokens = remove_stopwords(stems, language, res) if use_stems else kept
         emojis = find_emojis(text)
         first = tokens[0] if tokens else ""
         lex_pos, lex_neg = count_sentiment_words(norm, res)
         rows.append(
             {
                 "text_embed": make_text_embed(text),
-                "text_tfidf": " ".join(kept),
+                "text_tokens": " ".join(kept),
+                "text_stem": " ".join(stems),
+                "text_tfidf": " ".join(tfidf_tokens),
                 "n_tokens": len(kept),
                 "n_emoji": len(emojis),
                 "emoji_pos": sum(e in res["emoji_pos"] for e in emojis),
@@ -274,5 +293,14 @@ def preprocess_comments(df: pd.DataFrame, cfg: dict[str, Any], resources: dict[s
         100 * ((out["lex_pos"] + out["emoji_pos"]) > 0).mean() if len(out) else 0,
         100 * ((out["lex_neg"] + out["emoji_neg"]) > 0).mean() if len(out) else 0,
         100 * out["is_question"].mean() if len(out) else 0,
+    )
+    n_tok = sum(len(k.split()) for k in out["text_tokens"])
+    changed = sum(a != b for k, s in zip(out["text_tokens"], out["text_stem"]) for a, b in zip(k.split(), s.split()))
+    logger.info(
+        "Stemming %s: %.1f%% of tokens shortened; distinct words %d -> %d.",
+        "ON" if use_stems else "OFF (stems are computed for the ablation only)",
+        100 * changed / n_tok if n_tok else 0,
+        len(set(" ".join(out["text_tokens"]).split())),
+        len(set(" ".join(out["text_stem"]).split())),
     )
     return out

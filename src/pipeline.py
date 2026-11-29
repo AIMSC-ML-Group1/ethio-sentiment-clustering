@@ -22,10 +22,12 @@ import numpy as np
 import pandas as pd
 
 from . import clean, cluster, evaluate, interpret, langid, preprocess, vectorize
+from .stem import stemming_table
 from .utils import get_logger, load_csv, save_csv, save_json, set_seed
 
 logger = get_logger("pipeline")
 
+TEXT_COLUMNS = ("text", "text_embed", "text_tokens", "text_stem", "text_tfidf")
 STAGES = ["clean", "langid", "preprocess", "vectorize", "annotation", "cluster", "interpret", "evaluate", "visualize"]
 
 
@@ -71,18 +73,27 @@ def stage_langid(cfg: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def stage_preprocess(cfg: dict[str, Any]) -> pd.DataFrame:
-    """Stage 4: add the two text versions and the sentiment indicator columns."""
+    """Stage 4: add the text versions, the stems and the sentiment indicator columns.
+
+    Also saves ``stemming_groups.csv``: which word forms were joined into one
+    stem. Read it to check the stemmer (and to quote examples in the report).
+    """
     df = load_csv(_require(_p(cfg, "interim_dir") / "comments_lang.csv", "langid"))
     df = preprocess.preprocess_comments(df, cfg)
     save_csv(df, _p(cfg, "interim_dir") / "comments_preprocessed.csv")
+    save_csv(stemming_table(df), _p(cfg, "tables_dir") / "stemming_groups.csv")
+    return df
+
+
+def _text_as_str(df: pd.DataFrame) -> pd.DataFrame:
+    for col in TEXT_COLUMNS:
+        if col in df.columns:  # older files have no text_tokens / text_stem
+            df[col] = df[col].fillna("").astype(str)
     return df
 
 
 def _load_analysis(cfg: dict[str, Any]) -> pd.DataFrame:
-    df = load_csv(_require(_p(cfg, "processed_dir") / "analysis_dataset.csv", "vectorize"))
-    for col in ("text", "text_embed", "text_tfidf"):
-        df[col] = df[col].fillna("").astype(str)
-    return df
+    return _text_as_str(load_csv(_require(_p(cfg, "processed_dir") / "analysis_dataset.csv", "vectorize")))
 
 
 def stage_vectorize(cfg: dict[str, Any], encoder: vectorize.Encoder | None = None) -> tuple[pd.DataFrame, np.ndarray]:
@@ -100,14 +111,13 @@ def stage_vectorize(cfg: dict[str, Any], encoder: vectorize.Encoder | None = Non
     logger.info("Analysis set: %d of %d clean comments (languages %s).", len(analysis), len(df), list(a["languages"]))
     if len(analysis) < 5000:
         logger.warning("Fewer than 5,000 comments are analysed. Collect more to be safe.")
-    for col in ("text", "text_embed", "text_tfidf"):
-        analysis[col] = analysis[col].fillna("").astype(str)
+    analysis = _text_as_str(analysis)
 
     processed = _p(cfg, "processed_dir")
     save_csv(analysis, processed / "analysis_dataset.csv")
     variant = cfg["vectorize"]["main_variant"]
     embeddings = None
-    if variant != "tfidf":
+    if vectorize.needs_embeddings([variant]):
         embeddings = vectorize.load_or_compute_embeddings(analysis, cfg, processed, encoder)
     X = vectorize.build_features(analysis, cfg, variant, embeddings)
     np.save(processed / "features.npy", X)
