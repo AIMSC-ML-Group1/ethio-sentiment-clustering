@@ -33,7 +33,7 @@ def run_tests() -> None:
         "ልጅ": 2, "ልጆች": 1,
         "ሀገር": 4, "ሀገራችን": 1,
         "ከተማ": 2, "ሰላም": 3, "ሰላ": 3,
-        "liar": 2, "liars": 1, "love": 3, "loving": 1, "new": 5, "news": 2,
+        "liar": 2, "liars": 1, "love": 3, "loving": 1, "new": 5, "news": 2, "not": 9, "noted": 1,
     })
     # Prefixes, suffixes and both together.
     assert s.stem("ለኢትዮጵያ", "am") == "ኢትዮጵያ"
@@ -65,6 +65,7 @@ def run_tests() -> None:
     assert s.stem("liars", "en") == "liar"
     assert s.stem("loving", "en") == "love"
     assert s.stem("news", "en") == "news"  # protected word
+    assert s.stem("noted", "en") == "noted"  # seen in real comments: must not become "not"
     assert s.stem("liars", "om") == "liars"  # Afaan Oromoo comments are not stemmed
     assert s.stem("ለኢትዮጵያ", "ti") == "ለኢትዮጵያ"  # nor Tigrinya
 

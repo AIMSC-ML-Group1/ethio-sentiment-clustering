@@ -134,10 +134,11 @@ def english_candidates(word: str) -> list[str]:
         out.append(word[:-2])
     if word.endswith("s") and not word.endswith(("ss", "us", "is", "'s")):
         out.append(word[:-1])
+    # -ed / -ing need a stem of 4+ letters: "noted" must not become "not".
     if word.endswith("ed"):
-        out += [word[:-2], word[:-1]]
+        out += [w for w in (word[:-2], word[:-1]) if len(w) >= 4]
     if word.endswith("ing"):
-        out += [word[:-3], word[:-3] + "e"]
+        out += [w for w in (word[:-3], word[:-3] + "e") if len(w) >= 4]
     return [w for w in out if len(w) >= 3]
 
 

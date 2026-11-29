@@ -9,3 +9,8 @@
 ሰላም        # "peace" - protect the most common greeting
 በርቱ        # "be strong" (praise) - would become በር "door"
 news        # not the plural of "new"
+
+# Added after the first real run (stemming_groups.csv, 2026-11-30):
+አይነት       # "kind, type" - would become አይ (interjection)
+አይን        # "eye" - would become አይ
+ይሆን        # "would it be?" - would become ይህ "this"
