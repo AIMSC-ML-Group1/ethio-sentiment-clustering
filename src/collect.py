@@ -236,10 +236,31 @@ def get_video_details(youtube: Any, video_ids: list[str], quota: QuotaTracker, m
     return videos
 
 
-def select_videos(videos: list[dict[str, Any]], n: int, min_comments: int) -> list[dict[str, Any]]:
-    """Keep videos with enough comments and return the ``n`` most commented."""
-    enough = [v for v in videos if v["comment_count"] >= min_comments]
-    return sorted(enough, key=lambda v: v["comment_count"], reverse=True)[:n]
+def select_videos(
+    videos: list[dict[str, Any]],
+    n: int,
+    min_comments: int,
+    max_per_video: int | None = None,
+    max_per_channel: int | None = None,
+) -> list[dict[str, Any]]:
+    """Keep videos with enough comments and return up to ``n`` of the most commented.
+
+    ``max_per_channel`` stops adding videos once the expected number of
+    comments (each video counted as at most ``max_per_video``) reaches the
+    cap. Without it, one very active channel can make up most of the data
+    and dominate the sentiment-by-source comparison.
+    """
+    enough = sorted((v for v in videos if v["comment_count"] >= min_comments),
+                    key=lambda v: v["comment_count"], reverse=True)[:n]
+    if not max_per_channel:
+        return enough
+    chosen, expected = [], 0
+    for v in enough:
+        if expected >= max_per_channel:
+            break
+        chosen.append(v)
+        expected += min(v["comment_count"], max_per_video) if max_per_video else v["comment_count"]
+    return chosen
 
 
 # --------------------------------------------------------------------------- #
@@ -381,7 +402,9 @@ def build_collection_log(df: pd.DataFrame, cfg: dict[str, Any], run_info: dict[s
         "Endpoints: channels.list, playlistItems.list, videos.list, commentThreads.list.",
         "personal_data": "Author names and author channel IDs were not requested for storage and are not saved.",
         "video_selection_rule": "Newest `scan_recent_videos` uploads per channel; keep videos with at least "
-        "`min_comments_per_video` comments; take the `videos_per_channel` most commented.",
+        "`min_comments_per_video` comments; take the most commented, up to `videos_per_channel` videos and "
+        "about `max_comments_per_channel` comments per channel (each video gives at most "
+        "`max_comments_per_video`).",
         "collection_period_utc": {
             "first": df["collected_at"].min() if has_rows else None,
             "last": df["collected_at"].max() if has_rows else None,
@@ -455,7 +478,11 @@ def collect_comments(cfg: dict[str, Any], youtube: Any | None = None, overwrite:
                     )
                     details = get_video_details(youtube, recent, quota, max_retries)
                     videos = select_videos(
-                        details, int(col.get("videos_per_channel", 10)), int(col.get("min_comments_per_video", 50))
+                        details,
+                        int(col.get("videos_per_channel", 10)),
+                        int(col.get("min_comments_per_video", 50)),
+                        max_per_video=int(col.get("max_comments_per_video", 200)),
+                        max_per_channel=int(col.get("max_comments_per_channel") or 0) or None,
                     )
             except YouTubeApiError as err:
                 logger.error("Channel '%s': could not list videos (%s). Skipping.", channel["name"], err)

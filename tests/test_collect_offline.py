@@ -188,6 +188,14 @@ def run_tests() -> None:
         with tempfile.TemporaryDirectory() as d:
             df4 = collect.collect_comments(_make_cfg(Path(d), budget=6), youtube=FakeYouTube())
             assert len(df4) < 176
+
+        # Video selection: minimum, most commented first, per-channel cap.
+        vids = [{"video_id": f"v{i}", "comment_count": c} for i, c in enumerate([900, 500, 150, 60, 30, 10])]
+        assert [v["video_id"] for v in collect.select_videos(vids, 10, 20)] == ["v0", "v1", "v2", "v3", "v4"]
+        assert [v["video_id"] for v in collect.select_videos(vids, 2, 20)] == ["v0", "v1"]
+        # Each video counts as at most 200: 200 + 200 + 150 = 550 >= 500 -> stop after three.
+        capped = collect.select_videos(vids, 10, 20, max_per_video=200, max_per_channel=500)
+        assert [v["video_id"] for v in capped] == ["v0", "v1", "v2"]
     finally:
         time.sleep = real_sleep
     print("\nALL OFFLINE TESTS PASSED")

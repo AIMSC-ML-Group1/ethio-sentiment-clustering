@@ -46,12 +46,20 @@ collection:
   # Video selection rule (documented in the collection log):
   # look at the newest `scan_recent_videos` uploads of each channel, keep
   # videos with at least `min_comments_per_video` comments, then take the
-  # `videos_per_channel` videos with the most comments.
-  scan_recent_videos: 100
-  videos_per_channel: 10
-  min_comments_per_video: 50
+  # most commented ones until `videos_per_channel` videos or about
+  # `max_comments_per_channel` comments are reached.
+  #
+  # Values chosen from a survey of the 6 channels on 2026-11-29: the state
+  # channels post ~25 short clips a day with few comments each, so 100
+  # uploads covered only 4-5 days and gave ~3,600 comments in total (below
+  # the 5,000 minimum), 56% of them from Ethio Forum. With the values below
+  # the estimate was ~10,100 raw comments, no channel above ~21%.
+  scan_recent_videos: 500       # costs about 20 quota units per channel
+  videos_per_channel: 40
+  min_comments_per_video: 20
+  max_comments_per_channel: 2000  # balance between sources (null = no cap)
 
-  max_comments_per_video: 200   # 6 channels x 10 videos x 200 = 12,000
+  max_comments_per_video: 200
   include_replies: false        # true = also keep the replies the API returns
   comment_order: time           # "time" (newest first) or "relevance"
 
