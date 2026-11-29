@@ -8,6 +8,29 @@ them, detects their language, turns them into numbers, groups them into
 three clusters with three algorithms, names the clusters Positive / Negative
 / Neutral, and evaluates everything against a manually labelled sample.
 
+## Team (AIMSC ML Group 1)
+
+| Name | ID | Main contribution |
+|---|---|---|
+| _fill in_ | | |
+| _fill in_ | | |
+| _fill in_ | | |
+
+## Deliverables
+
+| # | Assignment deliverable | Where it comes from |
+|---|---|---|
+| 1 | Dataset (CSV with source information) | `submission/dataset/comments_dataset.csv` (+ `comments_raw.csv`, `annotation_sample.csv`) |
+| 2 | Data collection documentation | `reports/data_collection.md`, written by notebook step 10 |
+| 3 | Source code | this repository (`src/`, `notebooks/main_pipeline.ipynb`, `run_pipeline.py`) |
+| 4 | Analysis report | `reports/report_outline.md` → save the final report in `reports/` |
+| 5 | Presentation and demo | `reports/presentation_outline.md` → save the slides in `reports/`; demo = the notebook |
+
+The last notebook cell (or `python run_pipeline.py --export-only`) collects
+all of this into `submission.zip` and writes `submission/READINESS.md`, a
+checklist of the assignment's requirements marked OK or TODO. The
+collected data is **not** in this repository (see section 6).
+
 ---
 
 ## 1. Quick start (Google Colab)
