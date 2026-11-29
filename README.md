@@ -16,7 +16,8 @@ three clusters with three algorithms, names the clusters Positive / Negative
 2. Create a YouTube API key (Google Cloud Console → new project → enable
    "YouTube Data API v3" → Credentials → API key). In Colab, open **Secrets**
    (key icon), add `YOUTUBE_API_KEY`, and turn on "Notebook access".
-3. In `config.yaml`, add at least three more channels (see the comments there).
+3. `config.yaml` already lists six verified channels (EBC, EBS TV, Fana,
+   Addis Media Network, Ethio Forum, Abbay News). Change them only if you want to.
 4. Open `notebooks/main_pipeline.ipynb` in Colab. Choose **Runtime → Change
    runtime type → T4 GPU** (makes the embedding step fast).
 5. Set `RUN_COLLECTION = True` in step 1 and run the cells from top to bottom.
@@ -47,7 +48,7 @@ temporary folder that is deleted afterwards. **Never submit them as data.**
 
 | Task | Where | Time |
 |---|---|---|
-| Add channel handles | `config.yaml` → `collection.channels` | 10 min |
+| Check the six channels still fit your topic (optional) | `config.yaml` → `collection.channels` | 5 min |
 | Review the Amharic stop words | `resources/stopwords_am.txt` | 15 min |
 | Check the joined word forms; add wrong ones to the never-stem list | `reports/tables/stemming_groups.csv` → `resources/stem_exceptions.txt` | 15 min |
 | Review and extend the sentiment word list | `resources/sentiment_lexicon.csv` | 30 min |

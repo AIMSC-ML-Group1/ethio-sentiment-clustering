@@ -18,24 +18,30 @@ paths:                          # all paths are relative to this file's folder
 collection:
   platform: YouTube
 
-  # At least 3 channels are required by the assignment. 5-6 is better.
-  # How to find a handle: open the channel page in a browser and copy the
-  # part of the address that starts with "@".
-  # You may give "channel_id" (starts with "UC") instead of "handle".
-  # Optional: "video_ids: [id1, id2]" to choose the videos yourself.
+  # At least 3 channels are required by the assignment; 6 are used.
+  # Channel IDs (start with "UC") are used because they never change; the
+  # handle is noted for reference. IDs were checked on the public channel
+  # pages on 2026-11-29. Mix: state media (EBC, Fana, AMN), private (EBS),
+  # independent / diaspora (Ethio Forum, Abbay).
+  # Optional per channel: "video_ids: [id1, id2]" to choose the videos yourself.
   channels:
     - name: EBC
-      handle: "@EBCworld"
+      channel_id: UCOhrz3uRCOHmK6ueUstw7_Q        # @EBCworld
     - name: EBS TV
-      handle: "@ebstvworldwide"
-    # - name: Fana Broadcasting
-    #   handle: "@PUT_HANDLE_HERE"
-    # - name: Amhara Media Corporation
-    #   handle: "@PUT_HANDLE_HERE"
-    # - name: ESAT
-    #   handle: "@PUT_HANDLE_HERE"
-    # - name: Ethio Forum
-    #   handle: "@PUT_HANDLE_HERE"
+      channel_id: UCVcc_sbg3AcXLV9vVufJrGg        # @ebstvWorldwide
+    - name: Fana Television
+      channel_id: UCZtXd8pSeqURf5MT2fqE51g        # @fanamediacorporation (= youtube.com/c/fanabroadcastingcorporate)
+    - name: Addis Media Network (Addis Walta)
+      channel_id: UC9lAZ1l0TvJG65R-QeCDHkg        # @AddisMediaNetworkAMN
+    - name: Ethio Forum
+      channel_id: UCXUFyN9Ys5tiIHgJFQKRJvA        # @ethioforum
+    - name: Abbay News
+      channel_id: UC6bam4pQbuUgXnmyEFlSpNA        # @AbbayTV
+    # Not used: no channel could be confirmed as the official one.
+    # Check on YouTube before adding (several similar channels exist):
+    # - name: Amhara Media Corporation   # candidates: @AmharaMediaCorporation, @AmecoEntertainments
+    # - name: ESAT                       # candidates: @ESATtvEthiopia, @ESATforEthiopia
+    # - name: Feta Daily                 # candidates: @fetadailyanalysis, @fetadailynews1
 
   # Video selection rule (documented in the collection log):
   # look at the newest `scan_recent_videos` uploads of each channel, keep
