@@ -60,6 +60,7 @@ and put the key there, then use the notebook or `python run_pipeline.py --collec
 python tests/test_collect_offline.py     # collection logic with a fake API
 python tests/test_pipeline_offline.py    # the whole pipeline with invented comments
 python tests/test_stem.py                # stemming rules on hand-made examples
+python tests/test_lexicon.py             # sentiment word matching (false hits found in real data)
 ```
 
 Both must print `... TESTS PASSED`. The invented comments exist only inside a
@@ -82,6 +83,18 @@ temporary folder that is deleted afterwards. **Never submit them as data.**
 
 The word lists were drafted for you as a starting point. You read Amharic;
 check every word, because you must be able to defend the list.
+
+How Amharic words match: an entry also matches inside longer words, and
+for entries of 3+ letters the last letter may take any vowel, so ውሸት also
+finds የውሸት and ውሸታም. When that creates false hits, put `exact` in the
+`match` column, as was done for ባንዳ "traitor" (it matched ባንዲራ "flag"),
+መጥፎ "bad" (it matched መጥፋት "to disappear") and ከንቱ "vain" (it would
+match ከንቲባ "mayor"). Words that were tested and left out because they
+cause false hits: ጥፋት (matches ማጥፋት "to eliminate"), ወይኔ (matches
+ወይንም "or"), ፈሪ (matches ፈሪሀ "fear of God"). The negative words added
+after the first real run were taken from frequent words in comments that
+no entry matched, and each was checked against the real comments.
+`tests/test_lexicon.py` checks these cases.
 
 ---
 
