@@ -136,10 +136,18 @@ def load_resources(resources_dir: str | Path | None = None) -> dict[str, Any]:
     }
 
     lex = pd.read_csv(rdir / "sentiment_lexicon.csv", encoding="utf-8-sig", keep_default_na=False)
+    # Optional column "match": "exact" switches off the flexible last letter
+    # for words where it causes false hits (ባንዳ "traitor" vs ባንዲራ "flag").
+    exact_col = lex["match"] if "match" in lex.columns else pd.Series("", index=lex.index)
     for polarity in ("positive", "negative"):
-        words = [normalize_amharic(str(w).strip().lower()) for w in lex.loc[lex["polarity"] == polarity, "word"]]
-        words = sorted({w for w in words if w}, key=len, reverse=True)  # longest first
-        ethiopic = [_flexible_ethiopic_pattern(w) for w in words if _ETH_START_RE.match(w)]
+        rows = lex["polarity"] == polarity
+        entries = {
+            normalize_amharic(str(w).strip().lower()): str(m).strip().lower() == "exact"
+            for w, m in zip(lex.loc[rows, "word"], exact_col[rows])
+        }
+        words = sorted((w for w in entries if w), key=len, reverse=True)  # longest first
+        ethiopic = [re.escape(w) if entries[w] else _flexible_ethiopic_pattern(w)
+                    for w in words if _ETH_START_RE.match(w)]
         latin = [re.escape(w) for w in words if not _ETH_START_RE.match(w)]
         # Ethiopic: match inside words too, because Amharic attaches prefixes
         # and suffixes (የ-ውሸት-ኛ). Latin: whole words only.
