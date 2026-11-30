@@ -91,9 +91,14 @@ finds የውሸት and ውሸታም. When that creates false hits, put `exact` i
 መጥፎ "bad" (it matched መጥፋት "to disappear") and ከንቱ "vain" (it would
 match ከንቲባ "mayor"). Words that were tested and left out because they
 cause false hits: ጥፋት (matches ማጥፋት "to eliminate"), ወይኔ (matches
-ወይንም "or"), ፈሪ (matches ፈሪሀ "fear of God"). The negative words added
-after the first real run were taken from frequent words in comments that
-no entry matched, and each was checked against the real comments.
+ወይንም "or"), ፈሪ (matches ፈሪሀ "fear of God"), ድል (matches እድል
+"chance"), ብርቱ (matches ክብርት), ደግ (matches ደግሞ "also"), ውድ (matches
+ውድነት "high cost"), ብርሀን (mostly the name Birhanu), and English "kind",
+"better", "true" (mostly "kind of", "should be better", "is it true?").
+Left out as topic words rather than sentiment: ሰላም, ልማት, እድገት, አሜን.
+The words added after the first real run (negative and positive) were
+taken from frequent words in comments that no entry matched, and each was
+checked against the real comments.
 `tests/test_lexicon.py` checks these cases.
 
 ---

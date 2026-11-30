@@ -31,6 +31,19 @@ def run_tests() -> None:
     assert neg("ባንዲራችን ከፍ ይበል") == 0  # flag, not ባንዳ "traitor"
     assert neg("የከተማችን ከንቲባ") == 0  # mayor, not ከንቱ "vain"
     assert neg("ድህነት መጥፋት አለበት") == 0  # "must disappear", not መጥፎ "bad"
+
+    def pos(text: str) -> int:
+        return count_sentiment_words(normalize_for_matching(text), res)[0]
+
+    # Blessings, thanks and greetings found in the real comments.
+    assert pos("ጤና ይስጥልን") == 1
+    assert pos("እንኳን ደህና መጣችሁ") == 1
+    assert pos("ቃለ ህይወት ያሰማልን") == 1
+    assert pos("ደስ አላችሁ") == 1
+    assert pos("Keep it up") == 1
+    # Words left out on purpose (see README): no positive hit.
+    assert pos("የኑሮ ውድነት") == 0  # "high cost of living", not ውድ "dear"
+    assert pos("ይህ ደግሞ ሌላ ጉዳይ ነው") == 0  # "also", not ደግ "kind"
     print("ALL LEXICON TESTS PASSED")
 
 
