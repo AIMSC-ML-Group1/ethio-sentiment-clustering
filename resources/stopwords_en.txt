@@ -1,0 +1,44 @@
+# Extra English stop words, added to scikit-learn's English list.
+# Negation words are never removed (they change the sentiment).
+# Added after the first real run (most frequent tokens, 2026-11-30).
+just
+really
+yes
+yeah
+did
+does
+doing
+say
+said
+says
+going
+gonna
+got
+getting
+im
+i'm
+it's
+that's
+ok
+okay
+oh
+let
+let's
+lol
+pls
+know
+think
+come
+want
+way
+make
+# Amharic function words written in Latin letters inside English comments
+# ("ye" of, "ke" from, "le" for, "ena" and, "naw"/"newe"/"nw" is).
+# "new" is NOT here: it is also an English word.
+ye
+ke
+le
+ena
+naw
+newe
+nw

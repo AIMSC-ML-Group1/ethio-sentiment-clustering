@@ -44,6 +44,15 @@ def run_tests() -> None:
     # Words left out on purpose (see README): no positive hit.
     assert pos("የኑሮ ውድነት") == 0  # "high cost of living", not ውድ "dear"
     assert pos("ይህ ደግሞ ሌላ ጉዳይ ነው") == 0  # "also", not ደግ "kind"
+
+    # Stop words: function words go, negations stay.
+    from src.preprocess import remove_stopwords, tokenize
+
+    def kept(text: str, language: str) -> list[str]:
+        return remove_stopwords(tokenize(normalize_for_matching(text)), language, res)
+
+    assert kept("ይህ ነዉ እኮ የሆነ ጥሩ ስራ ምንም አይደለም", "am") == ["ጥሩ", "ስራ", "ምንም", "አይደለም"]
+    assert kept("I just really think this is not good, yes", "en") == ["not", "good"]
     print("ALL LEXICON TESTS PASSED")
 
 

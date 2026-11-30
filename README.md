@@ -73,7 +73,7 @@ temporary folder that is deleted afterwards. **Never submit them as data.**
 | Task | Where | Time |
 |---|---|---|
 | Check the six channels still fit your topic (optional) | `config.yaml` → `collection.channels` | 5 min |
-| Review the Amharic stop words | `resources/stopwords_am.txt` | 15 min |
+| Review the stop words | `resources/stopwords_am.txt`, `stopwords_en.txt` | 15 min |
 | Check the joined word forms; add wrong ones to the never-stem list | `reports/tables/stemming_groups.csv` → `resources/stem_exceptions.txt` | 15 min |
 | Review and extend the sentiment word list | `resources/sentiment_lexicon.csv` | 30 min |
 | Label 300 comments (minimum 200) | notebook step 6a | 2.5 h |
@@ -133,7 +133,7 @@ ethio-sentiment-clustering/
 │   ├── pipeline.py           connects the stages through saved files
 │   └── export.py             builds the submission package and readiness checks
 ├── resources/
-│   ├── stopwords_am.txt, stopwords_om.txt, stem_exceptions.txt
+│   ├── stopwords_am.txt, stopwords_en.txt, stopwords_om.txt, stem_exceptions.txt
 │   ├── sentiment_lexicon.csv, emoji_polarity.csv
 │   └── fonts/                Ethiopic font for figures (open licence)
 ├── tests/                    offline tests (fake API, invented comments)

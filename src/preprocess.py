@@ -131,8 +131,9 @@ def load_resources(resources_dir: str | Path | None = None) -> dict[str, Any]:
     res: dict[str, Any] = {
         "stop_am": _read_word_file(rdir / "stopwords_am.txt"),
         "stop_om": _read_word_file(rdir / "stopwords_om.txt"),
+        # scikit-learn's English list plus our extra words (stopwords_en.txt).
         # English negations stay in the text because they change sentiment.
-        "stop_en": set(ENGLISH_STOP_WORDS) - _EN_NEGATIONS,
+        "stop_en": (set(ENGLISH_STOP_WORDS) | _read_word_file(rdir / "stopwords_en.txt")) - _EN_NEGATIONS,
     }
 
     lex = pd.read_csv(rdir / "sentiment_lexicon.csv", encoding="utf-8-sig", keep_default_na=False)
