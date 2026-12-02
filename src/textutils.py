@@ -11,6 +11,9 @@ import unicodedata
 URL_RE = re.compile(r"(https?://\S+|www\.\S+|\b[\w\-]+\.(?:com|net|org|et|me|ly|tv)/\S*)", re.IGNORECASE)
 MENTION_RE = re.compile(r"@[\w.\-]+")
 PHONE_RE = re.compile(r"(?<!\d)\+?\d[\d\s\-]{7,}\d(?!\d)")
+# A candidate transaction / voucher code: 8-14 letters and digits in one
+# token, with at least 2 of each. See looks_like_code() for the full rule.
+CODE_RE = re.compile(r"(?<![A-Za-z0-9])(?=(?:[A-Za-z]*\d){2})(?=(?:\d*[A-Za-z]){2})[A-Za-z0-9]{8,14}(?![A-Za-z0-9])")
 TIMESTAMP_RE = re.compile(r"\b\d{1,2}:\d{2}(?::\d{2})?\b")
 WHITESPACE_RE = re.compile(r"\s+")
 REPEAT_RE = re.compile(r"(.)\1{2,}", re.DOTALL)  # same character 3+ times in a row
@@ -65,3 +68,21 @@ def count_scripts(text: str) -> dict[str, int]:
         "other": max(letters - ethiopic - latin, 0),
         "emoji": len(find_emojis(text)),
     }
+
+
+def looks_like_code(text: str) -> bool:
+    """True if the text contains a transaction / voucher code like "AA46VSR596".
+
+    Such codes are posted under prize-draw videos to take part. A real code
+    switches between letters and digits at least 2 times. Examples:
+    "AA46VURQJI" -> AA|46|VURQJI -> 2 switches; "AA46VSR596" ->
+    AA|46|VSR|596 -> 3 switches. Words such as "1000birr", "5GB", "1000Mbps" or
+    "telebirr2024" switch only once, so they are NOT codes.
+    """
+    for m in CODE_RE.finditer(text):
+        token = m.group(0)
+        kinds = ["d" if ch.isdigit() else "a" for ch in token]
+        switches = sum(1 for a, b in zip(kinds, kinds[1:]) if a != b)
+        if switches >= 2:
+            return True
+    return False

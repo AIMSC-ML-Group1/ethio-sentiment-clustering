@@ -6,6 +6,12 @@ data/
 logs/
 submission/
 submission.zip
+# Pipeline outputs: some tables hold real comment text (representative
+# comments), which must not be published. They go into submission.zip.
+reports/data_collection.md
+reports/figures/
+reports/tables/
+requirements-frozen.txt
 
 # Python and Jupyter cache files
 __pycache__/

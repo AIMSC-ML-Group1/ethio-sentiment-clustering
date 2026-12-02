@@ -148,7 +148,10 @@ def _load_glotlid() -> Any | None:
 def add_language_columns(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.DataFrame:
     """Add the language columns to the table (see module text for the columns)."""
     out = df.copy()
-    detected = pd.DataFrame([detect_language(t) for t in out["text"]], index=out.index)
+    # The column names come from detect_language(""), so an empty table
+    # still gets every language column (and does not crash below).
+    detected = pd.DataFrame([detect_language(t) for t in out["text"]], index=out.index,
+                            columns=list(detect_language("").keys()))
 
     lcfg = cfg.get("langid", {})
     if lcfg.get("use_glotlid", False):

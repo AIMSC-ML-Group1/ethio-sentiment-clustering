@@ -5,11 +5,13 @@ Because every stage starts from saved files, you can re-run any single stage
 (for example only the figures) without repeating the slow ones. The notebook
 and ``run_pipeline.py`` both call these same functions.
 
-Files written (see README for the full list)
-    data/interim/    comments_clean.csv -> comments_lang.csv -> comments_preprocessed.csv
-    data/processed/  analysis_dataset.csv, embeddings.npy, features.npy,
-                     cluster_labels.csv, linkage.npy, final_dataset.csv
-    data/annotation/ annotation_sample.csv
+Files written
+    data/interim/    comments_clean.csv -> comments_lang.csv -> comments_preprocessed.csv,
+                     comments_not_about_institute.csv (removed by rule 6)
+    data/processed/  analysis_dataset.csv, embeddings.npy, embeddings_meta.json,
+                     features.npy, cluster_labels.csv, linkage.npy,
+                     kmeans_centers.npy, cluster_info.json, final_dataset.csv
+    data/annotation/ annotation_sample.csv, relevance_check.csv
     reports/tables/  all result tables      reports/figures/  all figures
 """
 from __future__ import annotations
@@ -21,7 +23,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from . import clean, cluster, evaluate, interpret, langid, preprocess, vectorize
+from . import clean, cluster, evaluate, interpret, langid, preprocess, relevance, vectorize
 from .stem import stemming_table
 from .utils import get_logger, load_csv, save_csv, save_json, set_seed
 
@@ -54,11 +56,20 @@ def stage_collect(cfg: dict[str, Any]) -> pd.DataFrame:
 
 
 def stage_clean(cfg: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Stage 2: raw -> clean. Returns (clean table, cleaning report)."""
+    """Stage 2: raw -> clean. Returns (clean table, cleaning report).
+
+    Also saves the comments removed by rule 6 ("not about the institute") in
+    ``data/interim/comments_not_about_institute.csv`` (for the recall check)
+    and ``tables/relevance_summary.csv`` (kept / removed per source).
+    """
     raw = load_csv(_require(_p(cfg, "raw_dir") / "comments_raw.csv", "collect"))
-    cleaned, report = clean.clean_comments(raw, cfg)
+    cleaned, report, removed = clean.clean_comments(raw, cfg, return_removed=True)
     save_csv(cleaned, _p(cfg, "interim_dir") / "comments_clean.csv")
+    save_csv(removed, _p(cfg, "interim_dir") / "comments_not_about_institute.csv")
     save_csv(report, _p(cfg, "tables_dir") / "cleaning_report.csv")
+    if "about_match" in cleaned.columns:
+        save_csv(relevance.relevance_summary(pd.concat([cleaned, removed], ignore_index=True)),
+                 _p(cfg, "tables_dir") / "relevance_summary.csv")
     return cleaned, report
 
 
@@ -126,15 +137,40 @@ def stage_vectorize(cfg: dict[str, Any], encoder: vectorize.Encoder | None = Non
 
 
 def stage_annotation_sample(cfg: dict[str, Any], force: bool = False) -> pd.DataFrame:
-    """Stage 6a: create the file you label by hand (never overwritten)."""
+    """Stage 6a: create the files you label by hand (never overwritten).
+
+    1. ``annotation_sample.csv``: kept comments; you label the sentiment
+       and whether each comment is about the institute (precision).
+    2. ``relevance_check.csv``: a random sample of the comments REMOVED by
+       rule 6 ("not about the institute"); you mark which ones were about
+       the institute after all (recall). Skipped if nothing was removed.
+
+    Returns the annotation sample.
+    """
     analysis = _load_analysis(cfg)
-    return evaluate.create_annotation_file(
+    seed = int(cfg["project"]["seed"])
+    sample = evaluate.create_annotation_file(
         analysis,
         _p(cfg, "annotation_dir") / "annotation_sample.csv",
         int(cfg["evaluation"].get("annotation_sample_size", 300)),
-        int(cfg["project"]["seed"]),
+        seed,
         force=force,
     )
+    check_path = _p(cfg, "annotation_dir") / "relevance_check.csv"
+    removed_path = _p(cfg, "interim_dir") / "comments_not_about_institute.csv"
+    if check_path.exists() and not force:
+        logger.info("Relevance check file already exists and is kept: %s", check_path)
+    elif not removed_path.exists():
+        logger.info("No %s (run the 'clean' stage with rule 6): relevance check skipped.", removed_path.name)
+    else:
+        removed = load_csv(removed_path)
+        if removed.empty:
+            logger.info("Rule 6 removed no comments: relevance check skipped.")
+        else:
+            evaluate.create_relevance_check_file(
+                removed, check_path, int(cfg["evaluation"].get("relevance_check_size", 100)), seed, force=force
+            )
+    return sample
 
 
 def stage_cluster(cfg: dict[str, Any]) -> dict[str, cluster.ClusterResult]:
@@ -180,11 +216,16 @@ def _mapping_for(cfg: dict[str, Any], profile: pd.DataFrame) -> tuple[dict[int, 
 
 
 def stage_interpret(cfg: dict[str, Any]) -> dict[str, pd.DataFrame]:
-    """Stage 7: cluster analysis and sentiment mapping. Returns a dict of tables."""
+    """Stage 7: cluster analysis and sentiment mapping. Returns a dict of tables.
+
+    The columns ``source_type``, ``about_match`` and ``about_terms`` (from
+    the cleaning stage) are carried into ``final_dataset.csv``; older files
+    without them get empty columns.
+    """
     processed, tables = _p(cfg, "processed_dir"), _p(cfg, "tables_dir")
     k, seed = _k(cfg), int(cfg["project"]["seed"])
     icfg = cfg["interpret"]
-    analysis = _load_analysis(cfg)
+    analysis = interpret.ensure_institute_columns(_load_analysis(cfg))
     X = np.load(_require(processed / "features.npy", "vectorize"))
     labels = _load_labels(cfg)
     info = json.loads((processed / "cluster_info.json").read_text(encoding="utf-8"))
@@ -223,14 +264,22 @@ def stage_interpret(cfg: dict[str, Any]) -> dict[str, pd.DataFrame]:
         out[table].insert(1, "sentiment", out[table]["cluster"].map(mappings[main]))
     out["centre_distances"], out["cluster_cohesion"] = interpret.separation_tables(X, lab, k, seed)
 
-    # Sentiment by source, topic and month (main algorithm).
+    # Which aspects of the institute each cluster's comments mention (comment text).
+    out["aspects_by_cluster"] = interpret.aspect_table(analysis, cfg, f"cluster_{main}", mappings[main])
+
+    # Sentiment by source, source type, topic, month and language (main algorithm).
     analysis["sentiment"] = analysis[f"sentiment_{main}"]
     analysis["topic"] = interpret.assign_topics(analysis, cfg)
     analysis["month"] = pd.to_datetime(analysis["published_at"], errors="coerce", utc=True).dt.strftime("%Y-%m").fillna("unknown")
-    tests = []
-    for by in ("source", "topic", "month", "language"):
-        out[f"sentiment_by_{by}"] = interpret.sentiment_distribution(analysis, by)
-        tests.append(interpret.association_test(analysis, by))
+    # Small sources (often found by search) are pooled into one group.
+    min_source = int(icfg.get("min_comments_per_source", 100))
+    out["sentiment_by_source"], pooled = interpret.sentiment_by_source(analysis, min_source)
+    tests = [interpret.association_test(analysis.assign(source=pooled), "source")]
+    # Older data has no source type: show it as "unknown" (the dataset keeps "").
+    grouped = analysis.assign(source_type=analysis["source_type"].replace("", "unknown"))
+    for by in ("source_type", "topic", "month", "language"):
+        out[f"sentiment_by_{by}"] = interpret.sentiment_distribution(grouped, by)
+        tests.append(interpret.association_test(grouped, by))
     out["association_tests"] = pd.DataFrame(tests)
 
     for name, table in out.items():
@@ -246,7 +295,13 @@ def _read_mapping(cfg: dict[str, Any]) -> dict[str, dict[int, str]]:
 
 
 def stage_evaluate(cfg: dict[str, Any], run_scalability: bool = True, run_ablation: bool = True) -> dict[str, pd.DataFrame]:
-    """Stage 8: all metrics. Works without manual labels (then ARI/NMI are empty)."""
+    """Stage 8: all metrics. Works without manual labels (then ARI/NMI are empty).
+
+    Also saves ``relevance_check.csv`` (how good the "about the institute"
+    filter is: precision, missed share, estimated recall) and adds
+    ``ari_about`` / ``nmi_about`` to ``metrics.csv`` (ARI / NMI on the
+    labelled comments marked as about the institute, if at least 10).
+    """
     processed, tables = _p(cfg, "processed_dir"), _p(cfg, "tables_dir")
     k, seed = _k(cfg), int(cfg["project"]["seed"])
     analysis = _load_analysis(cfg)
@@ -269,8 +324,28 @@ def stage_evaluate(cfg: dict[str, Any], run_scalability: bool = True, run_ablati
         logger.warning("Fewer than 10 usable manual labels: ARI / NMI are not computed yet.")
     lid = evaluate.language_id_accuracy(ann) if len(ann) else {"checked": 0, "accuracy": None}
     out["language_id_accuracy"] = pd.DataFrame([lid])
+    about = valid["about_institute"].to_numpy() if len(valid) else np.array([])
 
-    # Metrics per algorithm.
+    # Hand check of the relevance filter (rule 6): precision and recall.
+    # The kept / removed counts come from the cleaning report (row "6. not about ...");
+    # if it has no such row, the lengths of the two interim files are used.
+    n_kept = n_removed = None
+    report_path = tables / "cleaning_report.csv"
+    if report_path.exists():
+        report = load_csv(report_path)
+        rule6 = report[report["step"].astype(str).str.startswith("6. not about")]
+        if len(rule6):
+            n_kept, n_removed = int(rule6["remaining"].iloc[-1]), int(rule6["removed"].iloc[-1])
+    if n_kept is None:
+        clean_path = _p(cfg, "interim_dir") / "comments_clean.csv"
+        removed_path = _p(cfg, "interim_dir") / "comments_not_about_institute.csv"
+        if clean_path.exists() and removed_path.exists():
+            n_kept, n_removed = len(load_csv(clean_path)), len(load_csv(removed_path))
+    check = evaluate.load_relevance_check(_p(cfg, "annotation_dir") / "relevance_check.csv")
+    out["relevance_check"] = evaluate.relevance_check(ann, check, n_kept, n_removed)
+
+    # Metrics per algorithm. ARI / NMI on all labelled rows, and again on the
+    # rows marked "about the institute" only (ari_about / nmi_about).
     metric_rows = []
     for name, lab in labels.items():
         row: dict[str, Any] = {"algorithm": name}
@@ -278,6 +353,7 @@ def stage_evaluate(cfg: dict[str, Any], run_scalability: bool = True, run_ablati
         row["seconds"] = timing.get(name)
         if has_truth:
             row.update(evaluate.external_metrics(lab[rows_idx], truth, k, mappings.get(name)))
+            row.update(evaluate.about_only_metrics(lab[rows_idx], truth, about))
             conf = evaluate.confusion_table(lab[rows_idx], truth, k)
             out[f"confusion_{name}"] = conf.reset_index()
         metric_rows.append(row)
@@ -352,6 +428,11 @@ def stage_visualize(cfg: dict[str, Any]) -> list[Path]:
         if conf is not None:
             paths.append(viz.plot_confusion(conf.set_index("cluster"), figs / f"13_confusion_{name}.png",
                                             f"Clusters vs manual labels ({name})", _read_mapping(cfg).get(name), dpi))
+    # 14: official channels of the institute vs media vs other channels.
+    by_type = table("sentiment_by_source_type")
+    if by_type is not None and len(by_type):
+        paths.append(viz.plot_sentiment_distribution(by_type, "source_type", figs / "14_sentiment_by_source_type.png",
+                                                     f"Sentiment by source type ({main})", dpi))
     logger.info("Saved %d figures in %s", len(paths), figs)
     return paths
 

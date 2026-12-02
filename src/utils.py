@@ -25,7 +25,8 @@ _ID_COLUMNS = ("comment_id", "video_id", "parent_id", "channel_id", "video_categ
 # labelled). pandas would read an all-empty column as numbers (float), and
 # filling it with "" then fails in newer pandas versions.
 _TEXT_COLUMNS = ("text", "text_embed", "text_tokens", "text_stem", "text_tfidf",
-                 "label", "note", "notes", "true_language")
+                 "label", "note", "notes", "true_language",
+                 "source_type", "about_match", "about_terms", "about_institute")
 
 
 def setup_logging(log_file: str | Path | None = None, level: int = logging.INFO) -> logging.Logger:

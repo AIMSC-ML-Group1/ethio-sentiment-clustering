@@ -1,9 +1,10 @@
-"""Stage 8 - cluster analysis and sentiment identification.
+"""Stage 7 - cluster analysis and sentiment identification.
 
 Takes in : the analysis table, the feature matrix and the cluster labels.
 Returns  : tables for the report: cluster sizes, dominant words, example
-           comments, separation, cluster -> sentiment mapping, and sentiment
-           by media source, topic and month.
+           comments, separation, cluster -> sentiment mapping, aspects of
+           the institute per cluster, and sentiment by source, source type
+           (official / media / other), topic, month and language.
 
 How a cluster gets its sentiment name
 -------------------------------------
@@ -15,6 +16,28 @@ negative indicators (words + emojis), and the opposite share.
     the remaining cluster                      -> Neutral
 You must then READ the representative comments and confirm or correct the
 mapping. Your manual labels validate it afterwards (evaluate module).
+
+One institute, many channels
+----------------------------
+All comments are about one institute (Ethio Telecom), but they come from
+its official channels, from media channels and from channels found by
+YouTube search. Search can add many small channels with only a few
+comments each. A percentage of 7 comments says nothing and makes the
+figure unreadable, so ``sentiment_by_source`` pools every source with
+fewer than ``interpret.min_comments_per_source`` comments into one group,
+"Other channels (< N comments each)". The column ``source_type`` (official
+/ media / other) gives a second, coarser comparison that needs no pooling.
+
+Topic (video) and aspect (comment)
+----------------------------------
+``assign_topics`` gives a comment the topic of its VIDEO (from the title).
+With one institute, the comment itself often talks about something else
+than the video (a price video gets comments about the network).
+``aspect_table`` therefore counts, per cluster, how many comments mention
+each topic group's keywords in the COMMENT text. It is a rough keyword
+count (a comment can mention several aspects, and a short keyword can
+appear inside another word), meant to describe the clusters, not to
+classify comments.
 """
 from __future__ import annotations
 
@@ -38,6 +61,24 @@ YOUTUBE_CATEGORIES = {
     "25": "News & Politics", "26": "Howto & Style", "27": "Education", "28": "Science & Technology",
     "29": "Nonprofits & Activism",
 }
+
+# Columns added by the institute rule (collect + clean). Older files do not
+# have them; they are then filled with "" so nothing crashes.
+INSTITUTE_COLUMNS = ("source_type", "about_match", "about_terms")
+
+
+def ensure_institute_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Make sure ``source_type``, ``about_match`` and ``about_terms`` exist (as text, "" if missing)."""
+    for col in INSTITUTE_COLUMNS:
+        if col not in df.columns:
+            df[col] = ""
+        df[col] = df[col].fillna("").astype(str)
+    return df
+
+
+def other_sources_label(min_comments: int) -> str:
+    """Name of the group that holds the small sources."""
+    return f"Other channels (< {min_comments} comments each)"
 
 
 def cluster_sizes(labels: np.ndarray, k: int) -> pd.DataFrame:
@@ -109,8 +150,10 @@ def representative_comments(
         dist = np.linalg.norm(X[members] - centre, axis=1)
         for rank, j in enumerate(np.argsort(dist)[:n], start=1):
             row = df.iloc[members[j]]
+            source_type = row.get("source_type", "")
             rows.append({"cluster": c, "rank": rank, "distance_to_centre": round(float(dist[j]), 4),
-                         "source": row["source"], "language": row["language"], "text": row["text"]})
+                         "source": row["source"], "source_type": "" if pd.isna(source_type) else source_type,
+                         "language": row["language"], "text": row["text"]})
     return pd.DataFrame(rows)
 
 
@@ -207,6 +250,76 @@ def assign_topics(df: pd.DataFrame, cfg: dict[str, Any]) -> pd.Series:
         return YOUTUBE_CATEGORIES.get(cat, "Other")
 
     return pd.Series([topic_of(t, c) for t, c in zip(df["video_title"], df["video_category_id"])], index=df.index, name="topic")
+
+
+def aspect_table(df: pd.DataFrame, cfg: dict[str, Any], cluster_col: str = "cluster",
+                 mapping: dict[int, str] | None = None) -> pd.DataFrame:
+    """Which aspects of the institute do the comments of each cluster talk about?
+
+    Uses the same keyword groups as :func:`assign_topics` (config
+    ``interpret.topics``), but looks in the COMMENT text, not in the video
+    title. A comment can mention several aspects, so the columns do not add
+    up to 100%. The last row counts comments with no aspect keyword.
+
+    Args:
+        df: comments with the columns ``text`` and ``cluster_col``.
+        mapping: optional cluster -> sentiment name (used in column names).
+
+    Returns:
+        One row per aspect. For every cluster two columns: the number of its
+        comments that mention the aspect, and that number as % of the
+        cluster. The last two columns are for all comments together.
+    """
+    keyword_groups: dict[str, list[str]] = cfg.get("interpret", {}).get("topics", {}) or {}
+    texts = df["text"].fillna("").astype(str).map(lambda t: normalize_amharic(t.lower()))
+    groups = {aspect: [normalize_amharic(str(kw).lower()) for kw in kws] for aspect, kws in keyword_groups.items()}
+    hits = pd.DataFrame({aspect: texts.map(lambda t, kws=kws: any(kw in t for kw in kws))
+                         for aspect, kws in groups.items()}, index=df.index)
+    hits["(no aspect keyword)"] = ~hits.any(axis=1)
+    clusters = df[cluster_col].to_numpy()
+
+    table = pd.DataFrame({"aspect": hits.columns})
+    for c in sorted(pd.unique(clusters)):
+        m = clusters == c
+        name = f"cluster_{int(c)}" + (f"_{mapping[int(c)]}" if mapping and int(c) in mapping else "")
+        counts = hits[m].sum(axis=0).to_numpy(int)
+        table[f"{name}_comments"] = counts
+        table[f"{name}_percent"] = (100 * counts / max(int(m.sum()), 1)).round(2)
+    counts = hits.sum(axis=0).to_numpy(int)
+    table["all_comments"] = counts
+    table["all_percent"] = (100 * counts / max(len(df), 1)).round(2)
+    return table
+
+
+def pool_small_groups(values: pd.Series, min_comments: int, other_label: str) -> pd.Series:
+    """Replace every value that occurs fewer than ``min_comments`` times by ``other_label``.
+
+    Nothing is pooled when only one value is small (a group of one is no
+    better than the value itself).
+    """
+    counts = values.value_counts()
+    small = counts.index[counts < min_comments]
+    if len(small) < 2:
+        return values
+    return values.where(~values.isin(small), other_label)
+
+
+def sentiment_by_source(df: pd.DataFrame, min_comments: int = 100, by: str = "source",
+                        sentiment_col: str = "sentiment") -> tuple[pd.DataFrame, pd.Series]:
+    """Sentiment per source, with the small sources pooled into one group.
+
+    Returns:
+        (table, pooled source column). The table is sorted by the number of
+        comments, largest first; the pooled group is always the last row.
+        Use the pooled column for the association test too, so that tiny
+        groups do not break the chi-square test.
+    """
+    other = other_sources_label(min_comments)
+    pooled = pool_small_groups(df[by].fillna("").astype(str), min_comments, other)
+    table = sentiment_distribution(df.assign(**{by: pooled}), by, sentiment_col)
+    table["_other"] = table[by] == other
+    table = table.sort_values(["_other", "comments"], ascending=[True, False]).drop(columns="_other")
+    return table.reset_index(drop=True), pooled
 
 
 def sentiment_distribution(df: pd.DataFrame, by: str, sentiment_col: str = "sentiment") -> pd.DataFrame:

@@ -9,6 +9,9 @@ Saves    : submission/
                                             sentiment (deliverable 1)
              dataset/comments_raw.csv       the original download, never edited
              dataset/annotation_sample.csv  the manual labels
+             dataset/relevance_check.csv    hand check of the removed comments
+                                            (recall of the "about the
+                                            institute" filter)
              data_collection.md             deliverable 2
              tables/, figures/              all results
              code/                          the source code (deliverable 3)
@@ -34,8 +37,9 @@ from .utils import add_video_urls, get_logger, load_csv, save_csv, utc_now
 logger = get_logger("export")
 
 DATASET_COLUMNS = [
-    "comment_id", "text", "published_at", "platform", "source", "channel_id", "video_id", "video_url",
+    "comment_id", "text", "published_at", "platform", "source", "source_type", "channel_id", "video_id", "video_url",
     "video_title", "video_published_at", "like_count", "reply_count", "is_reply", "parent_id", "collected_at",
+    "about_match", "about_terms",
     "script", "language", "lang_confidence", "lang_method", "is_code_mixed",
 ]
 RESULT_COLUMNS = [
@@ -80,6 +84,18 @@ def readiness_checks(cfg: dict[str, Any], dataset: pd.DataFrame, raw: pd.DataFra
 
     n_raw = 0 if raw is None else len(raw)
     add("At least 5,000 comments collected", n_raw >= 5000, f"{n_raw:,} raw, {len(dataset):,} after cleaning")
+
+    # Instructor's rule: all comments come from one institute and are about it.
+    report_path = tables / "cleaning_report.csv"
+    rule6 = pd.DataFrame()
+    if report_path.exists():
+        report = load_csv(report_path)
+        if "step" in report.columns:
+            rule6 = report[report["step"].astype(str).str.startswith("6. not about")]
+    add("All comments are about one institute (rule 6 applied)", len(rule6) > 0,
+        f"{int(rule6['removed'].iloc[-1]):,} removed, {int(rule6['remaining'].iloc[-1]):,} kept" if len(rule6)
+        else "cleaning_report.csv has no step '6. not about ...': re-run 'clean'")
+    add("At least 5,000 clean comments about the institute", len(dataset) >= 5000, f"{len(dataset):,} clean comments")
     n_src = dataset["source"].nunique() if "source" in dataset else 0
     add("At least 3 sources / channels", n_src >= 3, f"{n_src} sources: {', '.join(sorted(dataset['source'].astype(str).unique()))}")
     needed = {"text", "published_at", "source", "platform", "video_id", "video_url", "language"}
@@ -97,6 +113,16 @@ def readiness_checks(cfg: dict[str, Any], dataset: pd.DataFrame, raw: pd.DataFra
         ann = load_annotations(ann_path)
         n_labels = int(ann["label"].isin(SENTIMENTS).sum()) if len(ann) else 0
     add("Manual annotation (at least 200 sentiment labels)", n_labels >= 200, f"{n_labels} usable labels")
+    checked = {}
+    rel_path = tables / "relevance_check.csv"
+    if rel_path.exists():
+        rel = load_csv(rel_path)
+        if {"measure", "checked"} <= set(rel.columns):
+            counts = pd.to_numeric(rel["checked"], errors="coerce").fillna(0)
+            checked = {str(m).split(" (")[0]: int(c) for m, c in zip(rel["measure"], counts)}
+    n_prec, n_miss = checked.get("precision", 0), checked.get("missed share", 0)
+    add("Relevance filter checked by hand (precision and recall samples)", n_prec > 0 and n_miss > 0,
+        f"{n_prec} kept and {n_miss} removed comments checked (relevance_check.csv)")
     metrics = tables / "metrics.csv"
     has_ari = metrics.exists() and "ari" in load_csv(metrics).columns
     add("ARI / NMI computed against manual labels", has_ari, "metrics.csv" if has_ari else "re-run 'evaluate' after labelling")
@@ -137,7 +163,8 @@ def export_submission(cfg: dict[str, Any], out_dir: str | Path | None = None) ->
     raw = load_csv(raw_path) if raw_path.exists() else None
     if raw is not None:
         save_csv(add_video_urls(raw), out / "dataset" / "comments_raw.csv")
-    _copy_tree(Path(cfg["paths"]["annotation_dir"]) / "annotation_sample.csv", out / "dataset" / "annotation_sample.csv")
+    for name in ("annotation_sample.csv", "relevance_check.csv"):
+        _copy_tree(Path(cfg["paths"]["annotation_dir"]) / name, out / "dataset" / name)
 
     reports = Path(cfg["paths"]["tables_dir"]).parent  # = reports/ with the default config
     _copy_tree(reports / "data_collection.md", out / "data_collection.md")

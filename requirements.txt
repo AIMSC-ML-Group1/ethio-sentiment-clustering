@@ -1,6 +1,7 @@
 # Install with:  pip install -r requirements.txt
-# Minimum versions. The notebook's last step writes requirements-frozen.txt
-# with the EXACT versions that were used - submit that file too.
+# Minimum versions. Step 10 of the notebook (the cell before the export
+# cell) writes requirements-frozen.txt with the EXACT versions that were
+# used - submit that file too.
 
 # Data collection
 google-api-python-client>=2.100
@@ -23,3 +24,5 @@ ipywidgets>=7.7
 # Optional (only if langid.use_glotlid is true):
 # fasttext-wheel
 # huggingface_hub
+
+# pytest  (optional: run all tests with python -m pytest tests)

@@ -11,7 +11,6 @@ word clouds are drawn separately for Amharic and for English words.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 import matplotlib
 import numpy as np
@@ -213,18 +212,30 @@ def plot_scalability(timing: pd.DataFrame, path: Path, dpi: int = 150) -> Path:
 
 
 def plot_sentiment_distribution(table: pd.DataFrame, by: str, path: Path, title: str, dpi: int = 150) -> Path:
-    """Stacked horizontal bars: % positive / neutral / negative for each group."""
+    """Stacked horizontal bars: % positive / neutral / negative for each group.
+
+    Groups are drawn in the order of the table (top to bottom). Long names
+    (channel titles found by search can be long) are cut to 40 characters.
+    Many groups make the figure tall; for sources the interpret stage pools
+    the small ones into one group first.
+    """
     setup_fonts()
     fig, ax = plt.subplots(figsize=(8, 0.5 * len(table) + 1.8))
     left = np.zeros(len(table))
-    names = [f"{g}  (n={n})" for g, n in zip(table[by].astype(str), table["comments"])]
+
+    def short(name: str, limit: int = 40) -> str:
+        return name if len(name) <= limit else name[: limit - 3] + "..."
+
+    names = [f"{short(g)}  (n={n})" for g, n in zip(table[by].astype(str), table["comments"])]
+    rows = np.arange(len(table))  # numbers, not names: two cut names may look the same
     for sentiment in ("positive", "neutral", "negative"):
         values = table[sentiment].to_numpy(float)
-        ax.barh(names, values, left=left, color=SENTIMENT_COLORS[sentiment], label=sentiment)
+        ax.barh(rows, values, left=left, color=SENTIMENT_COLORS[sentiment], label=sentiment)
         for y, (v, l) in enumerate(zip(values, left)):
             if v >= 6:
                 ax.text(l + v / 2, y, f"{v:.0f}%", ha="center", va="center", color="white", fontsize=8)
         left += values
+    ax.set_yticks(rows, names)
     ax.set_xlim(0, 100)
     ax.set_xlabel("Share of comments (%)")
     ax.set_title(title)

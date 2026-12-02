@@ -1,4 +1,5 @@
-"""Stage 2 - remove empty rows, spam, irrelevant content and duplicates.
+"""Stage 2 - remove empty rows, spam, irrelevant content, duplicates and
+comments that are not about the institute.
 
 Takes in : the raw table (data/raw/comments_raw.csv). It is never changed.
 Returns  : (clean table, report table). The report counts how many rows
@@ -12,10 +13,24 @@ Design decisions
 * Emoji-only comments are KEPT here. They carry sentiment (for example
   "👏👏"), so deleting them as "noise" would bias the data. The language
   stage labels them ``emoji_only`` and they are reported separately.
-* Spam rules are simple and transparent (links, phone numbers, promotion
-  phrases, one character repeated). A learned spam filter would need labels.
+* Spam rules (rule 4) are simple and transparent (links, phone numbers,
+  transaction / voucher codes, promotion phrases, one character repeated =
+  flooding). A learned spam filter would need labels.
+* Rule 4b removes comments written by the channel owner. The column
+  ``by_channel_owner`` says if the comment author is the channel that posted
+  the video. On the official channels this is Ethio Telecom's customer
+  service; on other channels it is the maker of the video. Such comments
+  are not customer opinions. Rows collected before this column existed
+  have no value. For them we guess with phrases
+  (``cleaning.institute_reply_patterns``), and only for replies on the
+  official channels.
 * Duplicates are found on a *comparison key* (lower case, no punctuation,
   no extra spaces), so "ጎበዝ!!" and "ጎበዝ" count as the same text.
+* Rule 6 keeps only comments about the institute (instructor's rule: the
+  comments must be about the institute, not about the video content). The
+  keyword rules are in config ``institute`` and src/relevance.py. It runs
+  last, so its count is not mixed up with spam or duplicates, and the
+  removed comments are returned for the manual recall check.
 """
 from __future__ import annotations
 
@@ -31,7 +46,9 @@ from .textutils import (
     URL_RE,
     collapse_whitespace,
     count_scripts,
+    looks_like_code,
 )
+from .relevance import add_relevance_columns, build_matcher
 from .utils import add_video_urls, get_logger
 
 logger = get_logger("clean")
@@ -47,7 +64,8 @@ def comparison_key(text: str) -> str:
     return simplified or original
 
 
-def is_spam(text: str, promo_keywords: list[str], max_char_share: float, drop_urls: bool, drop_phones: bool) -> bool:
+def is_spam(text: str, promo_keywords: list[str], max_char_share: float, drop_urls: bool, drop_phones: bool,
+            drop_codes: bool = False) -> bool:
     """Return True if a comment looks like promotion or flooding.
 
     Args:
@@ -56,11 +74,16 @@ def is_spam(text: str, promo_keywords: list[str], max_char_share: float, drop_ur
         max_char_share: if one character is more than this share of a long
             comment (for example "aaaaaaaaaaaa"), it is flooding.
         drop_urls / drop_phones: treat links / phone numbers as spam.
+        drop_codes: treat transaction / voucher codes ("AA46VSR596") as spam.
+            Under prize-draw videos people post their telebirr transaction
+            number to take part; that is an entry, not an opinion.
     """
     lowered = text.lower()
     if drop_urls and URL_RE.search(lowered):
         return True
     if drop_phones and PHONE_RE.search(lowered):
+        return True
+    if drop_codes and looks_like_code(text):
         return True
     if any(keyword.lower() in lowered for keyword in promo_keywords):
         return True
@@ -72,16 +95,45 @@ def is_spam(text: str, promo_keywords: list[str], max_char_share: float, drop_ur
     return False
 
 
-def clean_comments(raw: pd.DataFrame, cfg: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame]:
+def _as_bool(value: object) -> bool | None:
+    """True / False from a CSV cell; None when unknown (empty, or column missing)."""
+    text = str(value).strip().lower()
+    if text in ("true", "1", "yes"):
+        return True
+    if text in ("false", "0", "no"):
+        return False
+    return None
+
+
+def written_by_institute(df: pd.DataFrame, patterns: list[re.Pattern[str]]) -> pd.Series:
+    """True for comments written by the channel owner (the institute answering).
+
+    The exact column ``by_channel_owner`` is used where it is known. Where it
+    is unknown (data collected before the column existed) a reply on one of
+    the institute's own channels counts if it uses the institute's reply
+    phrases ("ይላኩልን" "send us", "ደንበኛችን" "our customer" ...).
+    """
+    known = df["by_channel_owner"].map(_as_bool) if "by_channel_owner" in df.columns else pd.Series(None, index=df.index)
+    is_reply = df["is_reply"].map(_as_bool).fillna(False) if "is_reply" in df.columns else pd.Series(False, index=df.index)
+    official = df["source_type"].astype(str).eq("official") if "source_type" in df.columns else pd.Series(False, index=df.index)
+    by_phrase = df["text"].map(lambda t: any(p.search(str(t)) for p in patterns))
+    guess = is_reply.astype(bool) & official & by_phrase
+    return known.where(known.notna(), guess).astype(bool)
+
+
+def clean_comments(raw: pd.DataFrame, cfg: dict[str, Any], return_removed: bool = False):
     """Apply all cleaning rules.
 
     Args:
         raw: raw table with at least ``comment_id``, ``text``, ``video_id``.
-        cfg: full config; the ``cleaning`` section is used.
+        cfg: full config; the ``cleaning`` and ``institute`` sections are used.
+        return_removed: also return the comments removed by rule 6.
 
     Returns:
-        clean: table with the kept rows (same columns as raw).
+        clean: table with the kept rows (raw columns, plus ``about_match`` and
+            ``about_terms`` when rule 6 is on).
         report: table with columns step, removed, remaining.
+        removed (only if ``return_removed``): rows removed by rule 6.
     """
     c = cfg.get("cleaning", {})
     spam_cfg = c.get("spam", {})
@@ -116,9 +168,15 @@ def clean_comments(raw: pd.DataFrame, cfg: dict[str, Any]) -> tuple[pd.DataFrame
             max_char_share=float(spam_cfg.get("max_char_share", 0.7)),
             drop_urls=bool(spam_cfg.get("drop_if_url", True)),
             drop_phones=bool(spam_cfg.get("drop_if_phone", True)),
+            drop_codes=bool(spam_cfg.get("drop_if_code", False)),
         )
     )
-    df = record("4. spam (links, phones, promotion, flooding)", ~spam)
+    df = record("4. spam (links, phones, codes, promotion, flooding)", ~spam)
+
+    # 4b. Written by the institute itself (its customer service replying).
+    patterns = [re.compile(p, re.IGNORECASE) for p in (c.get("institute_reply_patterns") or [])]
+    if patterns or "by_channel_owner" in df.columns:
+        df = record("4b. written by the channel owner (e.g. the institute replying)", ~written_by_institute(df, patterns))
 
     # 5. Duplicate texts. Keep the earliest copy.
     df = df.sort_values("published_at", kind="stable")
@@ -132,4 +190,16 @@ def clean_comments(raw: pd.DataFrame, cfg: dict[str, Any]) -> tuple[pd.DataFrame
         step = "5. duplicate text (whole dataset)"
     df = record(step, ~dup)
 
-    return df.reset_index(drop=True), pd.DataFrame(report)
+    # 6. Not about the institute (instructor's rule). Off = keep everything.
+    removed = df.iloc[0:0].copy()
+    matcher = build_matcher(cfg)
+    if bool(c.get("about_institute", True)) and matcher.active:
+        df = add_relevance_columns(df, matcher)
+        about = df["about_match"] != ""
+        removed = df[~about].reset_index(drop=True)
+        df = record(f"6. not about {matcher.name or 'the institute'}", about)
+    elif bool(c.get("about_institute", False)):
+        logger.warning("cleaning.about_institute is on, but config has no institute.name_terms: rule 6 skipped.")
+
+    df, report_df = df.reset_index(drop=True), pd.DataFrame(report)
+    return (df, report_df, removed) if return_removed else (df, report_df)

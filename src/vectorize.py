@@ -4,7 +4,7 @@ Takes in : the analysis table (preprocessed comments in the chosen languages).
 Returns  : a matrix X with one row per comment. ALL three clustering
            algorithms use this same matrix, so the comparison is fair.
 
-Four representations ("variants") can be built. One is the main one; the
+Five representations ("variants") can be built. One is the main one; the
 others are compared in an ablation table (an ablation removes one idea at a
 time to see what each idea contributes).
 
@@ -226,7 +226,8 @@ def build_features(
         df: analysis table (row order = row order of the matrix).
         cfg: full config.
         variant: one of :data:`VARIANTS`.
-        embeddings: needed for every variant except ``tfidf``.
+        embeddings: needed for every variant except ``tfidf`` and
+            ``tfidf_nostem``.
 
     Returns:
         float32 matrix, one row per comment.
