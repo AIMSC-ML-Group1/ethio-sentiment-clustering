@@ -12,6 +12,10 @@ reports/data_collection.md
 reports/figures/
 reports/tables/
 requirements-frozen.txt
+# Report and slides quote real comments: submitted in submission.zip, not published
+reports/*.docx
+reports/*.pptx
+reports/*.pdf
 
 # Python and Jupyter cache files
 __pycache__/
