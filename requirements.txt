@@ -20,7 +20,6 @@ kmedoids>=0.4                  # K-Medoids with the FasterPAM algorithm
 matplotlib>=3.7
 wordcloud>=1.9
 ipywidgets>=7.7
-openpyxl>=3.1                  # Excel workbooks for the blind label check (src/blind.py)
 
 # Optional (only if langid.use_glotlid is true):
 # fasttext-wheel
