@@ -31,6 +31,13 @@ def run_tests() -> None:
     assert neg("ባንዲራችን ከፍ ይበል") == 0  # flag, not ባንዳ "traitor"
     assert neg("የከተማችን ከንቲባ") == 0  # mayor, not ከንቱ "vain"
     assert neg("ድህነት መጥፋት አለበት") == 0  # "must disappear", not መጥፎ "bad"
+    # Telecom complaint words added after checking the Ethio Telecom comments (2026-12-03).
+    assert neg("ዘራፊ ድርጅት ነው") == 1  # "robber"
+    assert neg("የዘራፊዎች ስራ") == 1
+    assert neg("ኔትወርኩ በጣም ቀርፋፋ ነው") == 1  # "slow"
+    assert neg("The network is so slow") == 1
+    assert neg("Packages are too expensive") == 1
+    assert neg("poor service") == 1
 
     def pos(text: str) -> int:
         return count_sentiment_words(normalize_for_matching(text), res)[0]

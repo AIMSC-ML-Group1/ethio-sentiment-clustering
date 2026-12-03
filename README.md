@@ -29,9 +29,9 @@ and is not used.
 
 | Name | ID | Main contribution |
 |---|---|---|
-| _fill in_ | | |
-| _fill in_ | | |
-| _fill in_ | | |
+| Amanuel Fentahun | GSR/6337/19 | _fill in_ |
+| Ahmed Hibet | GSR/2227/19 | _fill in_ |
+| Abel Marie | GSR/1670/29 | _fill in_ |
 
 ## Deliverables
 
