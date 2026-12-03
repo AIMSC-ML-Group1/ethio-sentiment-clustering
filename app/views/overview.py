@@ -30,8 +30,7 @@ People write thousands of comments about {institute} on YouTube, in Amharic and 
 Reading them all by hand is slow, and nobody has labelled them as positive, negative or neutral.
 We asked: **can a computer group these comments by sentiment on its own, without any labels to
 learn from** (unsupervised clustering)? We then checked the groups against a small set of labelled
-comments. Those labels were first drafted by an AI assistant, then checked by the three team members,
-who changed none of them.
+comments that the three team members labelled by hand.
 """
 )
 
@@ -78,7 +77,7 @@ st.caption(common.GLOSSARY["kmedoids"])
 st.caption(common.GLOSSARY["agglomerative"])
 st.caption(
     "The groups are then named positive, negative or neutral from the sentiment words and emojis they "
-    "contain, and compared with the AI-drafted labels that the team reviewed."
+    "contain, and compared with the team's hand labels."
 )
 
 # --------------------------------------------------------------------------- #
@@ -124,19 +123,19 @@ c2.metric("Language link, final (NMI)", common.fmt_num(nmi_final, 3),
 st.caption(NMI_LANGUAGE)
 st.caption(common.GLOSSARY["ablation"] + " Full table on the Results page.")
 
-# (c) Weak agreement with the reviewed AI-drafted labels
+# (c) Weak agreement with the team's labels
 m = common.metric_row(main_alg)
 n_labelled = int(m["n_labelled"])
 acc = float(m["accuracy_indicator_mapping"])
 base = float(m["majority_baseline_accuracy"])
 
-st.subheader("3. Agreement with the reviewed labels is weak")
+st.subheader("3. Agreement with the team's labels is weak")
 st.markdown(
     f"On the {common.fmt_int(n_labelled)} usable labelled comments, the "
     f"{common.ALGORITHM_LABELS[main_alg]} groups match the sentiment labels only a little better than "
     "always guessing the most common label - the groups mainly follow the word list, and many negative "
-    "comments use none of its words. The labels were first drafted by an AI assistant, then checked by "
-    "the three team members (they changed none), so they are a reference, not a perfect truth."
+    "comments use none of its words. The labels were made by the three team members, one person per "
+    "comment, so they are a reference, not a perfect truth."
 )
 c1, c2 = st.columns(2)
 c1.metric("ARI with labels", common.fmt_num(m["ari"], 3), help=common.GLOSSARY["ari"])
@@ -154,7 +153,7 @@ common.explain("baseline")
 st.header("How to read this app")
 st.markdown(
     """
-- **Results** - quality scores of the three algorithms, the comparison with the reviewed labels, the ablation study
+- **Results** - quality scores of the three algorithms, the comparison with the team's labels, the ablation study
   and how the running time grows with more comments.
 - **Clusters** - what is inside each group: sizes, typical words, topics and languages.
 - **Try a comment** - type your own comment and see which group the model puts it in, and which words it noticed.

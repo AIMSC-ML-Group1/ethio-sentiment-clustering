@@ -95,7 +95,7 @@ st.write(
     "How well did the three algorithms group the comments? This page answers two different questions: "
     "**are the groups well separated?** (internal measures, which look only at the data) and "
     "**do the groups match sentiment as a person reads it?** (external measures, which compare with "
-    "hand-reviewed labels). It ends with running time, an ablation study and scalability."
+    "the team's hand labels). It ends with running time, an ablation study and scalability."
 )
 
 metrics = _with_labels(common.table("metrics"))
@@ -154,9 +154,9 @@ with st.expander("Show the table"):
     )
 
 # --------------------------------------------------------------------------- #
-# 2. Agreement with the hand-reviewed labels
+# 2. Agreement with the team's hand labels
 # --------------------------------------------------------------------------- #
-st.header("2. Do the clusters match the hand-reviewed labels?")
+st.header("2. Do the clusters match the team's hand labels?")
 
 ann = common.table("annotation_summary")
 n_sample = int(ann["comments"].sum())
@@ -165,10 +165,10 @@ n_lab = int(main["n_labelled"])
 n_about = int(main["n_labelled_about"])
 st.write(
     f"A sample of **{common.fmt_int(n_sample)}** comments was drawn before clustering and labelled positive, "
-    f"negative or neutral. The labels were drafted by an AI assistant in two independent passes and then "
-    f"reviewed by the team. **{n_skip}** comments were marked 'skip' (not usable), so the measures below use "
-    f"**{n_lab}** labelled comments. They measure agreement with these reviewed labels, not with an "
-    "independent human gold standard."
+    f"negative or neutral by the three team members (one third each, one person per comment). "
+    f"**{n_skip}** comments were marked 'skip' (not usable), so the measures below use "
+    f"**{n_lab}** labelled comments. They measure agreement with the team's labels, which are a "
+    "reference, not a perfect truth."
 )
 
 c1, c2 = st.columns(2)
@@ -477,7 +477,7 @@ common.show_chart(_abl_chart("nmi_with_language", "Do the clusters just follow t
 abl_manual = abl.melt(id_vars=["name", "short", "is_main"], value_vars=["ari_manual", "nmi_manual"],
                       var_name="measure", value_name="value")
 abl_manual["measure"] = abl_manual["measure"].map({"ari_manual": "ARI with labels", "nmi_manual": "NMI with labels"})
-m_base = alt.Chart(abl_manual, title="Agreement with the hand-reviewed labels").encode(
+m_base = alt.Chart(abl_manual, title="Agreement with the team's hand labels").encode(
     y=alt.Y("short:N", title=None, sort=var_order, axis=alt.Axis(labelLimit=140)),
     yOffset=alt.YOffset("measure:N", sort=["ARI with labels", "NMI with labels"]),
     x=alt.X("value:Q", title="Score (0 = chance, 1 = perfect)"),

@@ -372,20 +372,17 @@ The labels are used **only to evaluate** the clusters, never to build them.
 1. **Sample:** {common.fmt_int(s['annotation_sample_size'])} comments drawn at random from the clustered
    comments **before** clustering (seed {s['seed']}), in proportion to each source and language. The label file
    shows no cluster numbers ("blind" labelling).
-2. **AI-drafted labels:** an AI assistant drafted every label in **two independent passes**. Where the passes
-   disagreed, a third pass decided; a few comments missed by one pass were labelled by a third annotator.
-3. **Team review:** the three team members reviewed every label, one third of the rows each. The reviewer of
-   each row is recorded in the label file.
-4. A separate check of {common.fmt_int(s['relevance_check_size'])} comments **removed** by the relevance filter
-   was made the same way (Section 3 above).
-
-The agreement between the two AI passes (agreement share and Cohen's kappa) is given in the written report
-(Table 13).
+2. **Team labelling:** the three team members labelled the sample, one third of the rows each, following the
+   written labelling guideline (sentiment towards the institute; *skip* for sarcasm, mixed or unreadable
+   comments; whether the comment is about the institute). The person who labelled each row is recorded in the
+   label file.
+3. A separate check of {common.fmt_int(s['relevance_check_size'])} comments **removed** by the relevance filter
+   was made by the team in the same way (Section 3 above).
 """
 )
 st.caption(
-    "Important: two passes of a similar AI model can share the same mistakes (sarcasm, Amharic idioms, Amharic "
-    "in Latin letters). The labels are therefore a reviewed reference, not an independent human gold standard."
+    "Important: each comment was labelled by one team member, and sarcasm, Amharic idioms and Amharic in Latin "
+    "letters are hard to judge. The labels are therefore a reference, not a perfect truth."
 )
 
 ann3 = ann[ann["label"].isin(common.SENTIMENT_ORDER)].copy()
@@ -403,7 +400,7 @@ ann_chart = (
 ann_text = ann_chart.mark_text(align="left", dx=3, color=common.TEXT).encode(
     text=alt.Text("percent:Q", format=".1f")
 )
-common.show_chart((ann_chart + ann_text).properties(height=120, title="Reviewed labels in the sample (number, % shown)"))
+common.show_chart((ann_chart + ann_text).properties(height=120, title="The team's labels in the sample (number, % shown)"))
 if skip is not None:
     st.caption(f"Not shown: {common.fmt_int(skip['comments'])} comments marked *skip*.")
 

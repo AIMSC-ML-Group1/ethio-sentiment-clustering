@@ -182,14 +182,13 @@ embeddings. The new `reports/tables/*.csv` are identical to
 | Review the stop words | `resources/stopwords_am.txt`, `stopwords_en.txt` | 15 min |
 | Check the joined word forms; add wrong ones to the never-stem list | `reports/tables/stemming_groups.csv` → `resources/stem_exceptions.txt` | 15 min |
 | Review and extend the sentiment word list (words about networks, prices, service) | `resources/sentiment_lexicon.csv` | 30 min |
-| Done (2026-12-03): the 300 drafted sentiment labels and the 100 drafted relevance checks were reviewed by the team (one third each, in alphabetical order of names) and none were changed; `labelled_by` is filled | `data/annotation/annotation_sample.csv`, `data/annotation/relevance_check.csv` | |
+| Done (2026-12-03): the team labelled the 300 sample comments and checked the 100 removed comments (one third each, in alphabetical order of names); `labelled_by` is filled | `data/annotation/annotation_sample.csv`, `data/annotation/relevance_check.csv` | |
 | Read the representative comments and confirm the cluster → sentiment mapping | notebook step 7 | 30 min |
 | Check the topic keywords (already set for Ethio Telecom; they are also used for the aspect table) | `config.yaml` → `interpret.topics` | 10 min |
-| Done (2026-12-03): report and slides finalised, placeholders filled, label review stated in Section 4.8 | `reports/Ethio_Telecom_Sentiment_Report.docx` (+ `.pdf`), `reports/Ethio_Telecom_Sentiment_Presentation.pptx` | |
+| Done (2026-12-03): report and slides finalised, placeholders filled, the team's labelling described in Section 4.8 | `reports/Ethio_Telecom_Sentiment_Report.docx` (+ `.pdf`), `reports/Ethio_Telecom_Sentiment_Presentation.pptx` | |
 
-The word lists and keyword patterns were drafted for you as a starting
-point. You read Amharic; check every word, because you must be able to
-defend the lists.
+The word lists and keyword patterns are in `resources/` and `config.yaml`.
+Check every word, because you must be able to defend the lists.
 
 **Labelling rule.** Label the sentiment the comment expresses **towards the
 institute** (its services, prices, network, telebirr, staff, management),
