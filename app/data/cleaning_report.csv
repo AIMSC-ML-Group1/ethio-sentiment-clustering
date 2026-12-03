@@ -1,0 +1,9 @@
+﻿step,removed,remaining
+0. raw dataset,0,33085
+1. empty text,8,33077
+2. repeated comment ID,0,33077
+3. no real content (digits/punctuation),334,32743
+"4. spam (links, phones, codes, promotion, flooding)",3153,29590
+4b. written by the channel owner (e.g. the institute replying),2052,27538
+5. duplicate text (whole dataset),4576,22962
+6. not about Ethio Telecom,17826,5136

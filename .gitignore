@@ -3,6 +3,8 @@
 
 # Collected data and results (submitted separately, not published on GitHub)
 data/
+# ...but the app's AGGREGATE tables are published (scripts/build_app_data.py)
+!app/data/
 logs/
 submission/
 submission.zip
@@ -16,6 +18,7 @@ requirements-frozen.txt
 reports/*.docx
 reports/*.pptx
 reports/*.pdf
+reports/_backup/
 
 # Python and Jupyter cache files
 __pycache__/

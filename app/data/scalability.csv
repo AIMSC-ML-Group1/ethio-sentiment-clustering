@@ -1,0 +1,13 @@
+﻿n_comments,algorithm,seconds
+500,kmeans,0.058
+500,kmedoids,0.0118
+500,agglomerative,0.0057
+1000,kmeans,0.0763
+1000,kmedoids,0.0567
+1000,agglomerative,0.0237
+2000,kmeans,0.1284
+2000,kmedoids,0.1327
+2000,agglomerative,0.1211
+4290,kmeans,0.0826
+4290,kmedoids,0.6722
+4290,agglomerative,0.5993

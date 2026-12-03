@@ -1,0 +1,4 @@
+﻿algorithm,silhouette,davies_bouldin,calinski_harabasz,seconds,n_labelled,ari,nmi,majority_baseline_accuracy,accuracy_indicator_mapping,macro_f1_indicator_mapping,accuracy_best_mapping,n_labelled_about,ari_about,nmi_about
+kmeans,0.1858,1.8221,798.568,1.7058,292,0.0702,0.094,0.476,0.5171,0.4679,0.5171,257,0.0734,0.1247
+kmedoids,0.185,1.823,775.4346,0.6423,292,0.0561,0.0815,0.476,0.5137,0.4529,0.5137,257,0.0525,0.108
+agglomerative,0.1829,1.8321,792.4821,0.6549,292,0.0702,0.094,0.476,0.5171,0.4679,0.5171,257,0.0734,0.1247

@@ -1,0 +1,10 @@
+﻿algorithm,cluster,comments,share_positive_indicators,share_negative_indicators,share_no_indicator,share_questions,net_score,mean_tokens,sentiment,mapping_method,note
+kmeans,0,1089,1.0,0.0,0.0,0.1221,1.0,17.41,positive,sentiment indicators,
+kmeans,1,544,0.0147,0.8805,0.0,0.1471,-0.8658,26.36,negative,sentiment indicators,
+kmeans,2,2657,0.0004,0.0,0.9996,0.2341,0.0004,11.3,neutral,sentiment indicators,
+kmedoids,0,1003,0.999,0.0,0.0,0.1266,0.999,18.55,positive,sentiment indicators,
+kmedoids,1,539,0.0074,0.8887,0.0,0.1466,-0.8813,26.24,negative,sentiment indicators,
+kmedoids,2,2748,0.0335,0.0,0.9665,0.2289,0.0335,11.13,neutral,sentiment indicators,
+agglomerative,0,1070,1.0,0.0,0.0,0.1196,1.0,16.89,positive,sentiment indicators,
+agglomerative,1,561,0.0446,0.8538,0.0,0.1497,-0.8093,27.1,negative,sentiment indicators,
+agglomerative,2,2659,0.0011,0.0,0.9989,0.2343,0.0011,11.31,neutral,sentiment indicators,

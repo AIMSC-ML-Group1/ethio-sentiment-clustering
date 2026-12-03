@@ -1,0 +1,4 @@
+﻿cluster,mean_distance_to_own_centre,mean_silhouette,share_negative_silhouette
+0,1.0548,0.1411,0.0028
+1,1.1567,0.1645,0.0055
+2,0.9912,0.2084,0.0

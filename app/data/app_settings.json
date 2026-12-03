@@ -1,0 +1,18 @@
+{
+  "institute": "Ethio Telecom",
+  "platform": "YouTube",
+  "languages": [
+    "am",
+    "en"
+  ],
+  "n_clusters": 3,
+  "embedding_model": "intfloat/multilingual-e5-base",
+  "pca_components": 50,
+  "sentiment_weight": 0.5,
+  "min_group_size": 20,
+  "main_algorithm": "kmeans",
+  "min_comments_per_month": 30,
+  "annotation_sample_size": 300,
+  "relevance_check_size": 100,
+  "seed": 42
+}

@@ -1,0 +1,4 @@
+﻿algorithm,seconds
+kmeans,1.7058
+kmedoids,0.6423
+agglomerative,0.6549

@@ -1,0 +1,4 @@
+﻿measure,checked,yes,no,value,meaning
+precision (kept comments that are about the institute),300,262,38,0.8733,"Of the checked comments the filter KEPT, this share is really about the institute (higher is better)."
+missed share (removed comments that were about the institute),100,40,60,0.4,"Of the checked comments the filter REMOVED, this share was about the institute after all (lower is better)."
+estimated recall,400,302,98,0.3861,"Estimated share of ALL comments about the institute that the filter kept (5,136 kept, 17,826 removed; higher is better)."

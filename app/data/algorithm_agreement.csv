@@ -1,0 +1,4 @@
+﻿algorithm,kmeans,kmedoids,agglomerative
+kmeans,1.0,0.9243,0.9907
+kmedoids,0.9243,1.0,0.919
+agglomerative,0.9907,0.919,1.0

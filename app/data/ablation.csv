@@ -1,0 +1,6 @@
+﻿variant,n_features,silhouette,davies_bouldin,calinski_harabasz,nmi_with_language,nmi_with_video,ari_manual,nmi_manual
+tfidf_nostem,100,0.0629,4.3702,271.3163,0.6338,0.134,0.0388,0.0456
+tfidf,100,0.0638,4.3429,265.3804,0.6233,0.1295,0.045,0.0513
+emb_raw,50,0.1325,2.2943,658.3103,0.6246,0.1122,0.0388,0.0356
+emb_centered,50,0.0609,3.7608,286.8027,0.0596,0.0903,0.0767,0.0652
+emb_centered_sent,52,0.1858,1.8221,798.568,0.0209,0.0976,0.0702,0.094

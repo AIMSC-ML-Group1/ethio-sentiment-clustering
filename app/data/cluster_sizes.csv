@@ -1,0 +1,10 @@
+﻿algorithm,cluster,comments,percent
+kmeans,0,1089,25.38
+kmeans,1,544,12.68
+kmeans,2,2657,61.93
+kmedoids,0,1003,23.38
+kmedoids,1,539,12.56
+kmedoids,2,2748,64.06
+agglomerative,0,1070,24.94
+agglomerative,1,561,13.08
+agglomerative,2,2659,61.98
