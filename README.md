@@ -143,12 +143,10 @@ afterwards. **Never submit them as data.**
 | Review the stop words | `resources/stopwords_am.txt`, `stopwords_en.txt` | 15 min |
 | Check the joined word forms; add wrong ones to the never-stem list | `reports/tables/stemming_groups.csv` → `resources/stem_exceptions.txt` | 15 min |
 | Review and extend the sentiment word list (words about networks, prices, service) | `resources/sentiment_lexicon.csv` | 30 min |
-| **Review the 300 drafted labels** (sentiment towards Ethio Telecom + about yes/no): they were drafted by an AI assistant (two independent passes, agreement 96%, kappa 0.94, disagreements resolved by a third pass). Read each comment with its `draft_reason`, correct the label if you disagree, then fill `labelled_by` | `data/annotation/annotation_sample.csv` (Excel, UTF-8) | 1 h |
-| **Review the 100 drafted relevance checks** (was the removed comment about Ethio Telecom? yes / no) and fill `labelled_by` | `data/annotation/relevance_check.csv` | 20 min |
-| After the review: re-run `python run_pipeline.py --from evaluate --export` and update the numbers in the report and slides if any changed | | 15 min |
+| Done (2026-12-03): the 300 drafted sentiment labels and the 100 drafted relevance checks were reviewed by the team (one third each, in alphabetical order of names) and none were changed; `labelled_by` is filled | `data/annotation/annotation_sample.csv`, `data/annotation/relevance_check.csv` | |
 | Read the representative comments and confirm the cluster → sentiment mapping | notebook step 7 | 30 min |
 | Check the topic keywords (already set for Ethio Telecom; they are also used for the aspect table) | `config.yaml` → `interpret.topics` | 10 min |
-| Edit the report and slide drafts, fill the `[TEAM: ...]` placeholders, and state in the report how the labels were reviewed | `reports/Ethio_Telecom_Sentiment_Report_DRAFT.docx`, `reports/Ethio_Telecom_Sentiment_Presentation_DRAFT.pptx` | 3 h |
+| Done (2026-12-03): report and slides finalised, placeholders filled, label review stated in Section 4.8 | `reports/Ethio_Telecom_Sentiment_Report.docx` (+ `.pdf`), `reports/Ethio_Telecom_Sentiment_Presentation.pptx` | |
 
 The word lists and keyword patterns were drafted for you as a starting
 point. You read Amharic; check every word, because you must be able to
