@@ -129,3 +129,67 @@ def save_json(obj: Any, path: str | Path) -> Path:
     with open(path, "w", encoding="utf-8") as f:
         json.dump(obj, f, ensure_ascii=False, indent=2, default=str)
     return path
+
+
+def write_frozen_requirements(requirements: str | Path, out_path: str | Path,
+                              extra: tuple[str, ...] = ("pytest",)) -> list[str]:
+    """Pin the EXACT installed versions of the project's packages and their dependencies.
+
+    ``pip freeze`` lists every package on the computer (also unrelated ones
+    with conflicting pins), which makes the file impossible to install
+    elsewhere. Here only the packages named in ``requirements.txt`` (plus
+    ``extra``, e.g. pytest for the tests) and everything they depend on are
+    written. Local build labels such as ``+cpu`` are removed so that the
+    pins can be installed from PyPI on any computer.
+
+    Returns:
+        The ``name==version`` lines that were written.
+    """
+    from importlib import metadata
+
+    from packaging.markers import default_environment
+    from packaging.requirements import InvalidRequirement, Requirement
+    from packaging.utils import canonicalize_name
+
+    roots: list[Requirement] = []
+    for line in Path(requirements).read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line and not line.startswith("-"):
+            roots.append(Requirement(line))
+    roots += [Requirement(name) for name in extra]
+
+    env = default_environment()
+    pinned: dict[str, str] = {}
+    todo: list[tuple[Requirement, frozenset[str]]] = [(r, frozenset(r.extras)) for r in roots]
+    seen: set[tuple[str, frozenset[str]]] = set()
+    while todo:
+        req, extras = todo.pop()
+        key = (canonicalize_name(req.name), extras)
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            dist = metadata.distribution(req.name)
+        except metadata.PackageNotFoundError:
+            continue  # optional or platform-specific dependency that is not installed
+        name = canonicalize_name(dist.metadata["Name"])
+        pinned[name] = dist.version.split("+", 1)[0]
+        for spec in dist.requires or []:
+            try:
+                dep = Requirement(spec)
+            except InvalidRequirement:
+                continue
+            if dep.marker is not None and not any(
+                dep.marker.evaluate({**env, "extra": e}) for e in (extras or {""})
+            ):
+                continue
+            todo.append((dep, frozenset(dep.extras)))
+
+    lines = [f"{n}=={v}" for n, v in sorted(pinned.items())]
+    header = [
+        "# Exact versions used for the final run (written by src.utils.write_frozen_requirements).",
+        f"# Only the packages of {Path(requirements).name} (+ {', '.join(extra) or 'nothing'}) and their dependencies.",
+        f"# Python {sys.version.split()[0]}. Install with: pip install -r requirements-frozen.txt",
+    ]
+    Path(out_path).write_text("\n".join(header + lines) + "\n", encoding="utf-8")
+    return lines
