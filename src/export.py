@@ -52,6 +52,7 @@ CODE_ITEMS = [
 ]
 # .html = the saved notebook run (main_pipeline_run.html), which shows real comments,
 # so it is git-ignored and goes only into the zip.
+ANNOTATION_DROP_COLUMNS = ("draft_reason",)  # working column, left out of the package
 REPORT_SUFFIXES = {".pdf", ".docx", ".pptx", ".odt", ".odp", ".html"}
 HOW_TO_RUN = [
     "## How to re-run the analysis from this package (no API key needed)",
@@ -183,7 +184,11 @@ def export_submission(cfg: dict[str, Any], out_dir: str | Path | None = None) ->
     if raw is not None:
         save_csv(add_video_urls(raw), out / "dataset" / "comments_raw.csv")
     for name in ("annotation_sample.csv", "relevance_check.csv"):
-        _copy_tree(Path(cfg["paths"]["annotation_dir"]) / name, out / "dataset" / name)
+        src = Path(cfg["paths"]["annotation_dir"]) / name
+        if src.exists():  # working notes are not part of the submitted dataset
+            labels = load_csv(src)
+            save_csv(labels.drop(columns=[c for c in ANNOTATION_DROP_COLUMNS if c in labels.columns]),
+                     out / "dataset" / name)
 
     reports = Path(cfg["paths"]["tables_dir"]).parent  # = reports/ with the default config
     _copy_tree(reports / "data_collection.md", out / "data_collection.md")
