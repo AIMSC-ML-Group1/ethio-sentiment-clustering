@@ -1,0 +1,24 @@
+# Dependencies of the presentation app ONLY (app/streamlit_app.py).
+# Streamlit Community Cloud uses this file because it sits next to the
+# entrypoint (it takes precedence over the pipeline's requirements.txt in the
+# project root). Exact versions, checked for Python 3.12 (the host default).
+# The pipeline-only packages (google-api-python-client, kmedoids, wordcloud,
+# matplotlib, ipywidgets) are not needed here.
+
+streamlit==1.67.0
+altair==6.2.1
+numpy==2.4.6
+pandas==3.0.3
+scipy==1.17.1
+scikit-learn==1.8.0          # src.preprocess uses its English stop-word list
+pyyaml==6.0.3                # imported by src.config
+sentence-transformers==5.5.1
+transformers==5.9.0
+huggingface-hub==1.16.4
+tokenizers==0.22.2
+
+# PyTorch, CPU-only build (the host has no GPU; the default Linux wheel would
+# also download ~3 GB of CUDA libraries). Direct wheel for Linux x86_64 +
+# Python 3.12; any other platform gets the normal wheel of the same version.
+torch @ https://download.pytorch.org/whl/cpu/torch-2.12.0%2Bcpu-cp312-cp312-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and platform_machine == "x86_64" and python_version == "3.12"
+torch==2.12.0 ; sys_platform != "linux" or platform_machine != "x86_64" or python_version != "3.12"

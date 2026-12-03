@@ -1,0 +1,24 @@
+# Streamlit settings for the presentation app (app/streamlit_app.py).
+# Colours follow the project's slides: dark teal titles, teal accent,
+# green / grey / red for positive / neutral / negative.
+
+[theme]
+base = "light"
+primaryColor = "#0E7C6B"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EAF2F0"
+textColor = "#1B2A2F"
+linkColor = "#0E7C6B"
+greenColor = "#2E9E5B"
+grayColor = "#8A9A9B"
+redColor = "#D0504A"
+chartCategoricalColors = ["#2E9E5B", "#8A9A9B", "#D0504A", "#0E7C6B", "#E89B2D", "#5B6B6C"]
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
