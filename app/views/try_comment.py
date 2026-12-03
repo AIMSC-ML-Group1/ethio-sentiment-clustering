@@ -10,6 +10,7 @@ from the collected data or from the report.
 from __future__ import annotations
 
 import html
+import threading
 import time
 
 import altair as alt
@@ -50,12 +51,45 @@ EXTRA_LANGUAGE_LABELS = {"emoji_only": "Only emojis", "other": "Other language"}
 # --------------------------------------------------------------------------- #
 # Cached resources (loaded once per server process)
 # --------------------------------------------------------------------------- #
+class _EncoderLoader:
+    """Loads the sentence-embedding model in a background thread.
+
+    The load starts as soon as the page is opened, so the model is usually ready
+    by the time a visitor has picked or typed a comment (the first load can take
+    half a minute).
+    """
+
+    def __init__(self, model_name: str, max_seq_length: int) -> None:
+        self._done = threading.Event()
+        self._result: tuple[inference.Encoder, float] | None = None
+        self._error: BaseException | None = None
+        threading.Thread(target=self._load, args=(model_name, max_seq_length), daemon=True).start()
+
+    def _load(self, model_name: str, max_seq_length: int) -> None:
+        start = time.perf_counter()
+        try:
+            self._result = (inference.load_encoder(model_name, max_seq_length), time.perf_counter() - start)
+        except BaseException as exc:  # re-raised in get(), in the page's own thread
+            self._error = exc
+        finally:
+            self._done.set()
+
+    def ready(self) -> bool:
+        return self._done.is_set()
+
+    def get(self) -> tuple[inference.Encoder, float]:
+        """The encoder and how many seconds its load took (waits for the load to finish)."""
+        self._done.wait()
+        if self._error is not None:
+            raise self._error
+        assert self._result is not None
+        return self._result
+
+
 @st.cache_resource(show_spinner=False)
-def _encoder(model_name: str, max_seq_length: int) -> tuple[inference.Encoder, float]:
-    """The sentence-embedding model and how many seconds its first load took."""
-    start = time.perf_counter()
-    encoder = inference.load_encoder(model_name, max_seq_length)
-    return encoder, time.perf_counter() - start
+def _encoder_loader(model_name: str, max_seq_length: int) -> _EncoderLoader:
+    """One loader per server process (the model then stays in memory)."""
+    return _EncoderLoader(model_name, max_seq_length)
 
 
 @st.cache_resource(show_spinner=False)
@@ -80,6 +114,10 @@ def _request_run() -> None:
     st.session_state[RUN_KEY] = True
 
 
+def _clear_result() -> None:
+    st.session_state.pop(RESULT_KEY, None)
+
+
 def _highlight(pred: inference.Prediction) -> str:
     """Normalised text as safe HTML, with indicator words marked by how they were counted."""
     text = pred.normalised_text
@@ -100,23 +138,36 @@ def _highlight(pred: inference.Prediction) -> str:
         pos = m.end
     parts.append(html.escape(text[pos:]))
     body = "".join(parts).replace("\n", "<br>")
-    return f'<div style="font-size:1.15rem; line-height:1.9; padding:.4rem 0;">{body}</div>'
+    pos_c, neg_c = common.SENTIMENT_COLORS["positive"], common.SENTIMENT_COLORS["negative"]
+    legend = (f'<div style="font-size:.82rem; color:{common.MUTED}; margin-top:.5rem;">'
+              f'<span style="color:{pos_c}; font-weight:700;">&#9632;</span> counted as positive &nbsp; '
+              f'<span style="color:{neg_c}; font-weight:700;">&#9632;</span> counted as negative &nbsp; '
+              '&#8635; flipped by a negation</div>')
+    return (f'<div class="eh" style="background:#FFFFFF; border:1px solid {common.BORDER}; '
+            f'border-radius:.7rem; padding:.8rem 1rem; margin:.4rem 0 1rem;">'
+            f'<div style="font-size:1.15rem; line-height:1.9;">{body}</div>{legend}</div>')
 
 
-def _badge(sentiment: str, cluster: int) -> str:
+def _result_banner(sentiment: str, cluster: int, lang_name: str) -> str:
+    """Big coloured card with the nearest cluster and its sentiment name."""
     color = common.SENTIMENT_COLORS.get(sentiment, common.TEAL)
-    # White text is too faint on the light neutral grey, so that badge uses dark text.
-    text_color = common.TEXT if sentiment == "neutral" else "white"
-    return (f'<div style="display:inline-block; background:{color}; color:{text_color}; border-radius:.5rem; '
-            f'padding:.45rem 1rem; font-size:1.25rem; font-weight:600;">'
-            f'Cluster {cluster}: {html.escape(sentiment)}</div>')
+    # White text is too faint on the light neutral grey, so that card uses dark text.
+    fg = common.TEXT if sentiment == "neutral" else "#FFFFFF"
+    return (f'<div class="eh" style="background:{color}; color:{fg}; border-radius:.8rem; '
+            f'padding:1rem 1.2rem; margin:.4rem 0 1rem;">'
+            f'<div style="font-size:.8rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; '
+            f'opacity:.9;">Nearest K-Means cluster</div>'
+            f'<div style="font-size:clamp(1.4rem,5vw,1.9rem); font-weight:700; line-height:1.2; margin:.2rem 0;">'
+            f'Cluster {cluster} &middot; {html.escape(sentiment.capitalize())}</div>'
+            f'<div style="font-size:.92rem; opacity:.95;">Language: {html.escape(lang_name)}. The cluster was '
+            'named after its sentiment indicators when the project ran (see Clusters).</div></div>')
 
 
 def _distance_chart(pred: inference.Prediction, names: dict[int, str]) -> alt.Chart:
     rank = {s: i for i, s in enumerate(common.SENTIMENT_ORDER)}
     rows = sorted(pred.distances.items(), key=lambda cd: rank.get(names[cd[0]], len(rank)))
     df = pd.DataFrame(
-        [{"cluster": f"Cluster {c} ({names[c]})" + (" - nearest" if c == pred.cluster else ""),
+        [{"cluster": f"{'▶ ' if c == pred.cluster else ''}Cluster {c} · {names[c]}",
           "sentiment": names[c], "distance": d, "nearest": c == pred.cluster}
          for c, d in rows]
     )
@@ -124,7 +175,7 @@ def _distance_chart(pred: inference.Prediction, names: dict[int, str]) -> alt.Ch
     base = alt.Chart(df).encode(
         y=alt.Y("cluster:N", title=None, sort=list(df["cluster"])),
         x=alt.X("distance:Q", title="Distance to centre (shorter = closer)",
-                scale=alt.Scale(domainMin=0, domainMax=max_d * 1.2)),
+                scale=common.room_scale(max_d, 1.3)),
     )
     bars = base.mark_bar(cornerRadiusEnd=3).encode(
         color=common.sentiment_color(legend=False),
@@ -135,14 +186,12 @@ def _distance_chart(pred: inference.Prediction, names: dict[int, str]) -> alt.Ch
     )
     labels = base.mark_text(align="left", dx=4, fontSize=13).encode(
         text=alt.Text("distance:Q", format=".2f"))
-    return (bars + labels).properties(height=150)
+    return (bars + labels).properties(height=common.rows_height(len(df)), title="Distance to each cluster centre")
 
 
 # --------------------------------------------------------------------------- #
-# Page
+# Data (all numbers from app/data and app/artifacts)
 # --------------------------------------------------------------------------- #
-st.title("Try a comment")
-
 info = common.inference_info()
 cfg = common.settings()
 names = common.cluster_sentiment("kmeans")
@@ -151,30 +200,44 @@ km_map = mapping[mapping["algorithm"] == "kmeans"].set_index("sentiment")
 km = common.metric_row("kmeans")
 cons = info["consistency"]
 share_same = float(cons["share_same_cluster"])
+n_features = int(info["n_features"])
+n_pca = int(info["pca_components"])
+loader = _encoder_loader(str(info["embedding_model"]), int(info["max_seq_length"]))  # starts loading now
 
-st.write(
-    f"Type a comment about {cfg['institute']} in **Amharic or English**, or pick an example. "
-    f"The app turns it into numbers the same way as the {common.fmt_int(cons['n_comments'])} comments "
-    "of the project, except one step (see note 1 below), and tells you which of the three "
-    "**K-Means** clusters it is closest to."
+# --------------------------------------------------------------------------- #
+# Header
+# --------------------------------------------------------------------------- #
+common.hero(
+    "Try a comment",
+    f"Type a comment about {cfg['institute']} in Amharic or English and see which "
+    "K-Means cluster it lands in, and why.",
+    eyebrow="Live demo",
 )
-common.explain("kmeans")
-common.explain("indicator")
 
-st.subheader("Your comment")
-st.caption("The examples below were invented for this app. They are not real comments.")
+common.kpi_cards([
+    ("Clusters", common.fmt_int(len(names)), "positive, neutral, negative", common.GLOSSARY["kmeans"]),
+    ("Numbers per comment", common.fmt_int(n_features),
+     f"{common.fmt_int(n_pca)} embedding + {common.fmt_int(n_features - n_pca)} indicator counts",
+     common.GLOSSARY["pca"]),
+    ("Same cluster as the pipeline", common.fmt_pct(share_same, 2),
+     f"of {common.fmt_int(cons['n_comments'])} project comments", common.GLOSSARY["centring"]),
+    ("Accuracy on team labels", common.fmt_pct(km["accuracy_indicator_mapping"]),
+     f"baseline {common.fmt_pct(km['majority_baseline_accuracy'])}", common.GLOSSARY["accuracy"]),
+])
+
+# --------------------------------------------------------------------------- #
+# Input
+# --------------------------------------------------------------------------- #
+common.section("Your comment", "Pick an example or type your own. The examples are invented for this "
+                               "app; they are not real comments.")
 cols = st.columns(2)
 for i, (label, text) in enumerate(EXAMPLES):
     cols[i % 2].button(label, key=f"example_{i}", on_click=_use_example, args=(text,),
                        width="stretch")
 
-def _clear_result() -> None:
-    st.session_state.pop(RESULT_KEY, None)
-
-
 st.text_area("Comment (Amharic or English)", key=TEXT_KEY, height=110, on_change=_clear_result,
              placeholder="For example: The new data package is very good, thank you!")
-st.button("Analyse", type="primary", on_click=_request_run)
+st.button("Analyse", type="primary", icon=":material/search:", on_click=_request_run)
 
 if st.session_state.pop(RUN_KEY, False):
     text = str(st.session_state.get(TEXT_KEY, "")).strip()
@@ -184,8 +247,11 @@ if st.session_state.pop(RUN_KEY, False):
     else:
         art = _artifacts()
         res = _resources()
-        with st.spinner("Loading the language model (a large file) - only the first time ..."):
-            encoder, load_seconds = _encoder(str(info["embedding_model"]), int(info["max_seq_length"]))
+        if loader.ready():
+            encoder, load_seconds = loader.get()
+        else:
+            with st.spinner("Loading the language model. This happens only once and can take up to a minute ..."):
+                encoder, load_seconds = loader.get()
         with st.spinner("Analysing ..."):
             start = time.perf_counter()
             pred = inference.predict(text, encoder, res, art)
@@ -193,6 +259,9 @@ if st.session_state.pop(RUN_KEY, False):
         st.session_state[RESULT_KEY] = {"pred": pred, "ms": elapsed_ms, "load_s": load_seconds,
                                         "text": text}
 
+# --------------------------------------------------------------------------- #
+# Result
+# --------------------------------------------------------------------------- #
 result = st.session_state.get(RESULT_KEY)
 if result is not None and result.get("text") != str(st.session_state.get(TEXT_KEY, "")).strip():
     # The text was changed after the analysis: do not show an old result under new text.
@@ -200,124 +269,97 @@ if result is not None and result.get("text") != str(st.session_state.get(TEXT_KE
     result = None
 if result is not None:
     pred: inference.Prediction = result["pred"]
-    st.subheader("Result")
-
     lang_name = common.LANGUAGE_LABELS.get(pred.language,
                                            EXTRA_LANGUAGE_LABELS.get(pred.language, pred.language))
-    c1, c2 = st.columns(2)
-    c1.metric("Detected language", lang_name,
-              help="Found by the project's rule-based language detector (letters and common words).")
-    c2.metric("Language confidence", common.fmt_pct(pred.language_confidence, 0),
-              help="How sure the detector is about the language (0 to 100%).")
-    if pred.code_mixed:
-        st.caption(f"This comment mixes languages (code-mixed). The detector still picked one "
-                   f"language, {lang_name}, and the comment is centred with that language's average.")
+    common.section("Result")
 
     if not pred.supported:
-        st.error(pred.reason)
+        common.kpi_cards([
+            ("Detected language", lang_name),
+            ("Language confidence", common.fmt_pct(pred.language_confidence, 0)),
+        ])
+        common.callout(str(pred.reason), kind="bad", title="This comment cannot be placed")
     else:
-        st.html(_badge(str(pred.sentiment), int(pred.cluster)))
-        st.caption("The cluster was named after its sentiment indicators when the project ran "
-                   "(see the Clusters page). The app only says which centre is nearest.")
+        st.html(_result_banner(str(pred.sentiment), int(pred.cluster), lang_name))
+        common.kpi_cards([
+            ("Language confidence", common.fmt_pct(pred.language_confidence, 0), lang_name,
+             "How sure the project's rule-based language detector is (0 to 100%)."),
+            ("Positive indicators", common.fmt_int(pred.positive_total), "words + emojis",
+             common.GLOSSARY["indicator"]),
+            ("Negative indicators", common.fmt_int(pred.negative_total), "words + emojis",
+             common.GLOSSARY["indicator"]),
+        ])
+        if pred.code_mixed:
+            common.callout(f"This comment mixes languages. The detector picked **{lang_name}**, and the "
+                           "comment is centred with that language's average.", kind="note")
 
-        st.markdown("**Distance to each cluster centre**")
         common.show_chart(_distance_chart(pred, names))
-        st.caption(f"Each comment is a point with {common.fmt_int(info['n_features'])} numbers "
-                   f"({common.fmt_int(info['pca_components'])} from the embedding after PCA, plus "
-                   f"{common.fmt_int(int(info['n_features']) - int(info['pca_components']))} sentiment-indicator "
-                   "counts). The comment goes to the cluster whose centre (average point) is nearest.")
+        st.caption(f"Each comment is a point with {common.fmt_int(n_features)} numbers; it goes to the "
+                   "cluster whose centre (average point) is nearest.")
 
-        st.markdown("**Sentiment indicators found**")
+        st.markdown("**Sentiment indicators found** (text after normalisation)")
         st.html(_highlight(pred))
-        st.caption("This is the text after normalisation (the form the word list is matched "
-                   "against). Green = counted as positive, red = counted as negative.")
-        flipped = [m for m in pred.matches if m.negated]
-        for m in flipped:
-            st.caption(f"↻ \"{m.word}\" is listed as {m.listed_as}, but a negation next to it "
-                       f"(for example \"not\" or an Amharic negative verb) made it count as {m.counted_as}.")
+        for m in (m for m in pred.matches if m.negated):
+            st.caption(f"↻ \"{m.word}\" is listed as {m.listed_as}, but a nearby negation made it "
+                       f"count as {m.counted_as}.")
         emoji_bits = []
         if pred.positive_emojis:
             emoji_bits.append("positive emojis: " + " ".join(pred.positive_emojis))
         if pred.negative_emojis:
             emoji_bits.append("negative emojis: " + " ".join(pred.negative_emojis))
         if emoji_bits:
-            st.write("; ".join(emoji_bits).capitalize())
-        c3, c4 = st.columns(2)
-        c3.metric("Positive indicators (words + emojis)", pred.positive_total)
-        c4.metric("Negative indicators (words + emojis)", pred.negative_total)
+            st.caption("; ".join(emoji_bits).capitalize())
         if pred.positive_total == 0 and pred.negative_total == 0:
-            st.caption("No word or emoji from the list was found, so the comment will almost "
-                       "always land in the neutral cluster.")
+            common.callout("No word or emoji from the list was found, so the comment will almost "
+                           "always land in the neutral cluster.", kind="note")
 
-    st.caption(f"This comment took {result['ms']:.0f} ms to analyse.")
-    with st.expander("Model loading time"):
-        st.write(f"The language model ({info['embedding_model']}) took "
-                 f"{result['load_s']:.1f} seconds to load the first time this app server needed it. "
-                 "After that it stays in memory, so later comments are fast.")
+    st.caption(f":material/timer: Analysed in {result['ms']:.0f} ms. The language model "
+               f"({info['embedding_model']}) took {result['load_s']:.1f} s to load the first time; "
+               "it then stays in memory.")
 
 # --------------------------------------------------------------------------- #
-# Reliability and honesty notes (numbers from app/artifacts and app/data)
+# Reliability notes (numbers from app/artifacts and app/data)
 # --------------------------------------------------------------------------- #
-st.subheader("How far can you trust this answer?")
+common.section("How far can you trust this answer?",
+               "Four things to keep in mind. Try the examples above to see them happen.")
 
 if share_same < 0.90:
-    st.warning("The app path agrees with the real clusters for less than 90% of the training "
-               "comments, so the result on this page is unreliable.")
+    common.callout("The app path agrees with the real clusters for less than 90% of the project "
+                   "comments, so the result on this page is unreliable.", kind="warn")
 
-st.markdown(
-    f"""
-**1. The app is almost the same as the pipeline.** In the project, each comment's embedding was
-*centred* twice: by its language and by its video. A typed comment has no video, so the app can only
-centre it by language. To measure what this costs, all {common.fmt_int(cons['n_comments'])} training
-comments were sent through the app's path. **{common.fmt_pct(share_same, 2)}** of them landed in the
-same cluster as in the real result, so the missing video step changes the cluster for only
-**{common.fmt_pct(1 - share_same, 2)}** of comments (ARI {common.fmt_num(cons['ari'])}).
-This check was made for the app; it is not part of the report.
-"""
-)
-common.explain("embedding")
-common.explain("centring")
-common.explain("ari")
+common.info_cards([
+    ("Almost the same steps as the project",
+     "In the project, each embedding was centred by language and by video. A typed comment has no "
+     "video, so the app centres by language only. Sending all project comments through the app's "
+     "path shows how little this changes.",
+     [("Same cluster", common.fmt_pct(share_same, 2)),
+      ("Changed", common.fmt_pct(1 - share_same, 2)),
+      ("ARI", common.fmt_num(cons["ari"]))]),
+    ("The answer mostly follows the word list",
+     "The clusters are almost fully decided by the sentiment indicators. A comment with a listed "
+     "positive word will very likely be called positive, whatever it means.",
+     [("Positive cluster: more positive", common.fmt_pct(km_map.loc["positive", "share_positive_indicators"])),
+      ("Negative cluster: more negative", common.fmt_pct(km_map.loc["negative", "share_negative_indicators"])),
+      ("Neutral cluster: none", common.fmt_pct(km_map.loc["neutral", "share_no_indicator"]))]),
+    ("Known ways it goes wrong",
+     "**Sarcasm**: \"wow, amazing ...\" counts as positive. **Complaints in unlisted words** (no "
+     "network, internet down) land in neutral. **Mixed sentiment**: praise and criticism both count, "
+     "so the comment can go either way."),
+    ("Weak agreement with people",
+     f"On the {common.fmt_int(km['n_labelled'])} comments the team labelled by hand, the K-Means "
+     "clusters are " + ("only a little better than" if float(km["accuracy_indicator_mapping"])
+                        > float(km["majority_baseline_accuracy"]) else "no better than")
+     + " always guessing the most common label.",
+     [("Accuracy", common.fmt_pct(km["accuracy_indicator_mapping"])),
+      ("Baseline", common.fmt_pct(km["majority_baseline_accuracy"])),
+      ("ARI", common.fmt_num(km["ari"])),
+      ("NMI", common.fmt_num(km["nmi"]))]),
+])
 
-st.markdown(
-    f"""
-**2. The answer mostly reflects the word list.** The three clusters are almost completely decided by
-the sentiment indicators (the listed words and emojis):
-- in the positive cluster, **{common.fmt_pct(km_map.loc['positive', 'share_positive_indicators'], 2)}**
-  of comments have more positive than negative indicators;
-- in the negative cluster, **{common.fmt_pct(km_map.loc['negative', 'share_negative_indicators'], 2)}**
-  have more negative than positive indicators;
-- in the neutral cluster, **{common.fmt_pct(km_map.loc['neutral', 'share_no_indicator'], 2)}**
-  contain no indicator at all.
+common.callout("Use this page to see how the method works, not as a sentiment detector for real "
+               "decisions.", kind="info")
 
-So if a comment has a listed positive word, it will very likely be called positive, whatever it means.
-"""
-)
-
-st.markdown(
-    """
-**3. Known ways it goes wrong** (try the examples above):
-- **Sarcasm**: positive words used to complain ("wow, amazing ...") are counted as positive.
-- **Complaints in words that are not on the list**: for example a comment saying there is no network
-  or that the internet does not work has no listed word, so it lands in the neutral cluster.
-- **Mixed sentiment**: praise and criticism in one comment are both counted, and the comment can end
-  up in either cluster.
-"""
-)
-
-st.markdown(
-    f"""
-**4. Overall agreement with people is weak.** On {common.fmt_int(km['n_labelled'])} comments that
-the team labelled by hand, the K-Means clusters gave the right sentiment for
-**{common.fmt_pct(km['accuracy_indicator_mapping'])}** of them. Always guessing the most common label
-already gives **{common.fmt_pct(km['majority_baseline_accuracy'])}**
-(ARI {common.fmt_num(km['ari'])}, NMI {common.fmt_num(km['nmi'])}).
-"""
-)
-common.explain("accuracy")
-common.explain("baseline")
-common.explain("nmi")
-
-st.info("Use this page to see how the method works, not as a sentiment detector for real decisions.")
+common.terms_expander(["kmeans", "indicator", "embedding", "pca", "centring", "ari", "nmi",
+                       "accuracy", "baseline"])
 
 common.page_footer()

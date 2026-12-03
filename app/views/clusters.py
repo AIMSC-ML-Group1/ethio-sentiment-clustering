@@ -4,6 +4,7 @@ Every number is read from app/data (aggregate tables). No comment text is shown.
 """
 from __future__ import annotations
 
+import html
 import math
 
 import altair as alt
@@ -13,13 +14,15 @@ import streamlit as st
 import common
 
 SETTINGS = common.settings()
+INSTITUTE = str(SETTINGS.get("institute", "Ethio Telecom"))
 MAIN = str(SETTINGS["main_algorithm"])
 MAIN_LABEL = common.ALGORITHM_LABELS.get(MAIN, MAIN)
+K = int(SETTINGS["n_clusters"])
 NAMES = common.cluster_sentiment(MAIN)  # cluster number -> sentiment name
 SENT_RANK = {s: i for i, s in enumerate(common.SENTIMENT_ORDER)}
 # Clusters in the app's sentiment order: positive, neutral, negative.
 CLUSTERS = sorted(NAMES, key=lambda c: SENT_RANK.get(NAMES[c], 99))
-TOP_N = 12  # same length as the report's Tables 18 and 19
+TOP_N = 12  # words shown per cluster and language
 
 
 # --------------------------------------------------------------------------- #
@@ -34,17 +37,30 @@ def cluster_label(cluster: int, sentiment: str | None = None) -> str:
 CLUSTER_LABELS = [cluster_label(c) for c in CLUSTERS]
 
 
-def bar_height(n_rows: int, per_row: int = 34, minimum: int = 120) -> int:
-    return max(minimum, per_row * n_rows)
+def bar_height(n_rows: int, per_row: int = 40) -> int:
+    return common.rows_height(n_rows, per_row=per_row)
 
 
-def stacked_sentiment_chart(df: pd.DataFrame, group_col: str, group_title: str,
-                            sort: list[str] | None = None) -> alt.Chart:
-    """100%-stacked horizontal bars: share of positive / neutral / negative per group.
+def coloured_cards(cards: list[tuple[str, str, str, str, str]]) -> None:
+    """KPI cards (same style as common.kpi_cards) with one accent colour per card.
 
-    ``df`` has the columns ``group_col``, ``comments``, ``positive``, ``neutral``,
-    ``negative`` (percent of the group's comments).
+    Each card is ``(label, value, note, tooltip, colour)``.
     """
+    items = []
+    for label, value, note, tip, colour in cards:
+        title = f' title="{html.escape(tip, quote=True)}"' if tip else ""
+        items.append(
+            f'<div class="eh-kpi" style="border-top-color:{html.escape(colour)}"{title}>'
+            f'<div class="label">{html.escape(label)}</div>'
+            f'<div class="value">{html.escape(value)}</div>'
+            f'<div class="note">{html.escape(note)}</div></div>'
+        )
+    st.html('<div class="eh eh-kpis">' + "".join(items) + "</div>")
+
+
+def stacked_sentiment_chart(df: pd.DataFrame, group_col: str, group_title: str, title: str,
+                            sort: list[str] | None = None) -> alt.Chart:
+    """100%-stacked horizontal bars: share of positive / neutral / negative per group."""
     d = df.copy()
     d["group"] = d[group_col].astype(str)
     order = [g for g in sort if g in set(d["group"])] if sort is not None else d["group"].tolist()
@@ -55,7 +71,7 @@ def stacked_sentiment_chart(df: pd.DataFrame, group_col: str, group_title: str,
         alt.Chart(long)
         .mark_bar()
         .encode(
-            y=alt.Y("group:N", sort=order, title=None, axis=alt.Axis(labelLimit=140)),
+            y=alt.Y("group:N", sort=order, title=None, axis=alt.Axis(labelLimit=160)),
             x=alt.X("percent:Q", stack="normalize", title="Share of the group's comments",
                     axis=alt.Axis(format="%")),
             color=common.sentiment_color(),
@@ -65,7 +81,7 @@ def stacked_sentiment_chart(df: pd.DataFrame, group_col: str, group_title: str,
                      alt.Tooltip("sentiment:N", title="Sentiment"),
                      alt.Tooltip("percent:Q", title="Percent", format=".1f")],
         )
-        .properties(height=bar_height(len(order), per_row=26))
+        .properties(title=title, height=bar_height(len(order), per_row=36))
     )
 
 
@@ -82,36 +98,53 @@ def p_value_text(p: float) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Page
+# Data
 # --------------------------------------------------------------------------- #
-st.title("Clusters")
 n_total = common.n_clustered(MAIN)
-st.markdown(
-    f"The main algorithm, **{MAIN_LABEL}**, split the **{common.fmt_int(n_total)}** comments into "
-    f"**{SETTINGS['n_clusters']}** groups (clusters). This page shows how big each cluster is, why it got its "
-    "sentiment name, which words and aspects it talks about, and how its share changes between sources, "
-    "topics, months and languages. No comment text is shown."
-)
-common.explain(MAIN)
 
-# 1. Size ------------------------------------------------------------------- #
-st.header("1. How big is each cluster?")
-sizes = common.table("cluster_sizes")
+sizes = common.table("cluster_sizes").copy()
 sizes["sentiment"] = [common.cluster_sentiment(a).get(int(c), "?") for a, c in zip(sizes["algorithm"], sizes["cluster"])]
 sizes["label"] = [cluster_label(c, s) for c, s in zip(sizes["cluster"], sizes["sentiment"])]
 main_sizes = sizes[sizes["algorithm"] == MAIN].copy()
-main_sizes["text"] = [f"{p:.1f}%  ({common.fmt_int(n)})" for p, n in zip(main_sizes["percent"], main_sizes["comments"])]
+main_sizes["text"] = [f"{p:.1f}%" for p in main_sizes["percent"]]  # counts are on the cards above
 
-metric_cols = st.columns(len(CLUSTERS))
-for col, c in zip(metric_cols, CLUSTERS):
+prof = common.table("sentiment_mapping")
+prof = prof[prof["algorithm"] == MAIN].copy()
+prof["Cluster"] = [cluster_label(c, s) for c, s in zip(prof["cluster"], prof["sentiment"])]
+prof["order"] = prof["sentiment"].map(SENT_RANK)
+prof = prof.sort_values("order")
+prof_by_cluster = prof.set_index("cluster")
+
+# --------------------------------------------------------------------------- #
+# Hero
+# --------------------------------------------------------------------------- #
+common.hero(
+    "What is inside each cluster",
+    f"How {MAIN_LABEL} split {common.fmt_int(n_total)} {INSTITUTE} comments into {K} groups: "
+    "their size, words, aspects and where they come from.",
+    eyebrow=f"Clusters · {MAIN_LABEL}",
+)
+
+# --------------------------------------------------------------------------- #
+# 1. Size
+# --------------------------------------------------------------------------- #
+common.section("How big is each cluster?",
+               "Each card is one cluster, named by its sentiment. No comment text is shown on this page.")
+size_cards = []
+for c in CLUSTERS:
     row = main_sizes[main_sizes["cluster"] == c].iloc[0]
-    col.metric(cluster_label(c), common.fmt_int(row["comments"]))
-    col.caption(f"{row['percent']:.2f}% of all comments")
+    size_cards.append((
+        cluster_label(c), common.fmt_int(row["comments"]),
+        f"{row['percent']:.1f}% of all comments · net score {common.fmt_num(prof_by_cluster.loc[c, 'net_score'], 3)}",
+        "Net score: share of the cluster's comments with more positive indicators minus the share with "
+        "more negative ones.",
+        common.SENTIMENT_COLORS.get(NAMES[c], common.TEAL),
+    ))
+coloured_cards(size_cards)
 
-x_max = float(main_sizes["percent"].max()) * 1.35
 base = alt.Chart(main_sizes).encode(
     y=alt.Y("label:N", sort=CLUSTER_LABELS, title=None),
-    x=alt.X("percent:Q", title="Share of all comments (%)", scale=alt.Scale(domain=[0, x_max])),
+    x=alt.X("percent:Q", title="Share of all comments (%)", scale=common.room_scale(main_sizes["percent"].max())),
 )
 size_chart = (
     base.mark_bar().encode(
@@ -120,11 +153,12 @@ size_chart = (
                  alt.Tooltip("percent:Q", title="Percent", format=".2f")],
     )
     + base.mark_text(align="left", dx=4, fontSize=13).encode(text="text:N")
-).properties(height=bar_height(len(CLUSTERS), per_row=48))
+).properties(title=f"Cluster sizes ({MAIN_LABEL})", height=bar_height(len(CLUSTERS), per_row=44))
 common.show_chart(size_chart)
-st.caption("Most comments carry no clear opinion word, so the neutral cluster is by far the largest.")
+common.callout("Most comments carry no clear opinion word, so the **neutral** cluster is by far the largest.",
+               kind="note")
 
-with st.expander("Compare with the other two algorithms"):
+with st.expander("Compare with K-Medoids and Agglomerative", icon=":material/compare_arrows:"):
     comp = sizes.copy()
     comp["algorithm_label"] = comp["algorithm"].map(common.ALGORITHM_LABELS)
     comp["stack_order"] = comp["sentiment"].map(SENT_RANK)
@@ -141,37 +175,25 @@ with st.expander("Compare with the other two algorithms"):
                      alt.Tooltip("comments:Q", title="Comments", format=","),
                      alt.Tooltip("percent:Q", title="Percent", format=".2f")],
         )
-        .properties(height=bar_height(len(algo_order), per_row=44))
+        .properties(title="Cluster sizes of the three algorithms", height=bar_height(len(algo_order), per_row=44))
     )
     common.show_chart(comp_chart)
     agree = common.table("algorithm_agreement").set_index("algorithm")
     others = [a for a in common.ALGORITHM_ORDER if a != MAIN and a in agree.index]
-    parts = [f"{common.ALGORITHM_LABELS[a]} {common.fmt_num(agree.loc[MAIN, a])}" for a in others]
-    st.markdown(
-        "All three algorithms find almost the same three groups. Agreement of "
-        f"{MAIN_LABEL} with the others (ARI): " + ", ".join(parts) + "."
-    )
-    common.explain("kmedoids")
-    common.explain("agglomerative")
-    common.explain("ari")
+    common.kpi_cards([
+        (f"{MAIN_LABEL} vs {common.ALGORITHM_LABELS[a]}", common.fmt_num(agree.loc[MAIN, a], 3),
+         "ARI, 1 = identical groups", common.GLOSSARY["ari"])
+        for a in others
+    ])
 
-# 2. Indicator profile -------------------------------------------------------- #
-st.header("2. Why is a cluster called positive, negative or neutral?")
-st.markdown(
-    "The algorithm itself only gives numbers (cluster 0, 1, 2). We name each cluster afterwards from its "
-    "**sentiment indicator profile**: what share of its comments contain more positive than negative "
-    "indicators, more negative than positive ones, or none at all. The cluster with the highest "
-    "*net score* (positive share minus negative share) is called **positive**, the lowest **negative**, "
-    "and the one in between **neutral**."
+# --------------------------------------------------------------------------- #
+# 2. Indicator profile
+# --------------------------------------------------------------------------- #
+common.section(
+    "Why is a cluster called positive, neutral or negative?",
+    "The algorithm only returns cluster numbers. We name each cluster afterwards from its sentiment "
+    "indicators: the highest **net score** becomes positive, the lowest negative, the middle one neutral.",
 )
-common.explain("indicator")
-
-prof = common.table("sentiment_mapping")
-prof = prof[prof["algorithm"] == MAIN].copy()
-prof["Cluster"] = [cluster_label(c, s) for c, s in zip(prof["cluster"], prof["sentiment"])]
-prof["order"] = prof["sentiment"].map(SENT_RANK)
-prof = prof.sort_values("order")
-
 MEASURES = {
     "share_positive_indicators": "More positive indicators",
     "share_negative_indicators": "More negative indicators",
@@ -193,103 +215,91 @@ prof_chart = (
         tooltip=[alt.Tooltip("Cluster:N"), alt.Tooltip("measure:N", title="Measure"),
                  alt.Tooltip("share:Q", title="Share", format=".2%")],
     )
-    .properties(height=bar_height(len(MEASURES) * len(CLUSTERS), per_row=18))
+    .properties(title="Sentiment indicator profile of each cluster",
+                height=bar_height(len(MEASURES), per_row=20 * len(CLUSTERS)))
 )
 common.show_chart(prof_chart)
 
-prof_table = prof[["Cluster", "comments", *MEASURES, "net_score", "mean_tokens"]].rename(
-    columns={"comments": "Comments", **MEASURES, "net_score": "Net score", "mean_tokens": "Average length (words)"})
-pct_cfg = {m: st.column_config.ProgressColumn(m, format="percent", min_value=0.0, max_value=1.0) for m in MEASURES.values()}
-st.dataframe(
-    prof_table, hide_index=True, width="stretch",
-    column_config={
+profile_cards = []
+for _, r in prof.iterrows():
+    length = ("Average length", f"{r['mean_tokens']:.1f} words")
+    if r["sentiment"] == "positive":
+        profile_cards.append((r["Cluster"], "Comments with more positive than negative indicators.",
+                              [("More positive", common.fmt_pct(r["share_positive_indicators"])), length]))
+    elif r["sentiment"] == "negative":
+        profile_cards.append((r["Cluster"], "Comments with more negative indicators; the longest comments.",
+                              [("More negative", common.fmt_pct(r["share_negative_indicators"])), length]))
+    else:
+        profile_cards.append((r["Cluster"], "Short comments with no sentiment word or emoji; many are questions.",
+                              [("No indicator", common.fmt_pct(r["share_no_indicator"])),
+                               ("Questions", common.fmt_pct(r["share_questions"])), length]))
+common.info_cards(profile_cards, numbered=False)
+common.callout(
+    "The clusters follow the indicator words very closely, so they are only as good as the word list. "
+    "A complaint that uses no listed word (for example a short report that the network is down) lands in "
+    "the **neutral** cluster, which therefore also holds many hidden complaints.",
+    kind="warn", title="What this means",
+)
+
+with st.expander("Full indicator profile table", icon=":material/table:"):
+    prof_table = prof[["Cluster", "comments", *MEASURES, "net_score", "mean_tokens"]].rename(
+        columns={"comments": "Comments", **MEASURES, "net_score": "Net score", "mean_tokens": "Average length (words)"})
+    pct_cfg = {m: st.column_config.ProgressColumn(m, format="percent", min_value=0.0, max_value=1.0)
+               for m in MEASURES.values()}
+    st.dataframe(prof_table, hide_index=True, width="stretch", column_config={
         **pct_cfg,
         "Comments": st.column_config.NumberColumn(format="localized"),
-        "Net score": st.column_config.NumberColumn(format="%.4f",
-                                                   help="Share with more positive indicators minus share with more negative ones."),
+        "Net score": st.column_config.NumberColumn(
+            format="%.4f", help="Share with more positive indicators minus share with more negative ones."),
         "Average length (words)": st.column_config.NumberColumn(
             format="%.1f", help="Average number of tokens (words after cleaning) per comment."),
-    },
-)
+    })
 
-bullets = []
-for _, r in prof.iterrows():
-    if r["sentiment"] == "positive":
-        bullets.append(f"- **{r['Cluster']}**: {common.fmt_pct(r['share_positive_indicators'], 2)} of its comments "
-                       "have more positive indicators than negative ones.")
-    elif r["sentiment"] == "negative":
-        bullets.append(f"- **{r['Cluster']}**: {common.fmt_pct(r['share_negative_indicators'], 2)} of its comments "
-                       f"have more negative indicators. Its comments are the longest "
-                       f"({r['mean_tokens']:.1f} words on average).")
-    else:
-        bullets.append(f"- **{r['Cluster']}**: {common.fmt_pct(r['share_no_indicator'], 2)} of its comments have "
-                       f"no sentiment word or emoji at all. Its comments are short ({r['mean_tokens']:.1f} words) "
-                       f"and {common.fmt_pct(r['share_questions'])} contain a question.")
-st.markdown("\n".join(bullets))
-st.info(
-    "So the clusters follow the sentiment indicators very closely. The clusters can only be as good as the "
-    "word list: a complaint that uses no listed word (for example a short report that the network is down) "
-    "lands in the neutral cluster. That is why the neutral cluster also holds many hidden complaints.",
-    icon=":material/info:",
-)
-
-# 3. Top words --------------------------------------------------------------- #
-st.header("3. Which words does each cluster use most?")
-st.markdown(
-    f"The {TOP_N} most typical words of each cluster, separately for Amharic and English. A word ranks high "
-    "if it is frequent in this cluster and rare in the other two (class-based TF-IDF), so words typical of "
-    "one cluster rank higher, although a few very common words still appear in every list. Words were "
-    "**stemmed** (endings removed, so different forms of a word are counted together) and **stop words** "
-    "(very common words such as 'the' or 'and') were removed. Items with **two words**, such as ኢትዮ ቴሌኮም, are word pairs "
-    "that often appear together."
+# --------------------------------------------------------------------------- #
+# 3. Top words
+# --------------------------------------------------------------------------- #
+common.section(
+    "Which words does each cluster use most?",
+    f"The {TOP_N} most typical words per cluster and language: frequent in this cluster, rare in the "
+    "other two. Two-word items are word pairs that often appear together.",
 )
 am = common.table("top_terms_amharic")
 en = common.table("top_terms_english")
 gloss = common.table("term_glosses")
 gloss_map = dict(zip(gloss["term"].astype(str), gloss["gloss"].astype(str)))
+used_help = "How often the word appears in this cluster's comments (after cleaning and stemming)."
 
-tabs = st.tabs(CLUSTER_LABELS)
-for tab, c in zip(tabs, CLUSTERS):
-    with tab:
-        a = am[am["cluster"] == c].sort_values("rank").head(TOP_N).copy()
-        a["English meaning"] = a["term"].astype(str).map(gloss_map).fillna("-")
-        a = a[["rank", "term", "English meaning", "count"]].rename(
-            columns={"rank": "Rank", "term": "Amharic word", "count": "Times used"})
-        e = en[en["cluster"] == c].sort_values("rank").head(TOP_N)[["rank", "term", "count"]].rename(
-            columns={"rank": "Rank", "term": "English word", "count": "Times used"})
-        used_help = "How often the word appears in this cluster's comments (after cleaning and stemming)."
-        st.subheader("Amharic words")
-        st.dataframe(a, hide_index=True, width="stretch", column_config={
-            "Rank": st.column_config.NumberColumn(width="small"),
-            "English meaning": st.column_config.TextColumn(width="large"),
-            "Times used": st.column_config.ProgressColumn(format="%d", min_value=0,
-                                                          max_value=int(max(a["Times used"].max(), 1)),
-                                                          help=used_help),
-        })
-        st.subheader("English words")
-        st.dataframe(e, hide_index=True, width="stretch", column_config={
-            "Rank": st.column_config.NumberColumn(width="small"),
-            "Times used": st.column_config.ProgressColumn(format="%d", min_value=0,
-                                                          max_value=int(max(e["Times used"].max(), 1)),
-                                                          help=used_help),
-        })
-st.caption(
-    "Reading the lists: the positive cluster is full of thanks and praise, the negative cluster of accusations "
-    "and politics (in English also religious words, a sign that some off-topic arguments passed the relevance "
-    "filter), and the neutral cluster of products and practical matters such as Wi-Fi, telebirr, packages "
-    "and accounts."
-)
+word_view = common.view_switch(CLUSTER_LABELS, key="clusters_word_view", label="Cluster")
+c = CLUSTERS[CLUSTER_LABELS.index(word_view)]
+a = am[am["cluster"] == c].sort_values("rank").head(TOP_N).copy()
+a["meaning"] = a["term"].astype(str).map(gloss_map).fillna("-")
+e = en[en["cluster"] == c].sort_values("rank").head(TOP_N).copy()
+col_am, col_en = st.columns([3, 2], gap="large")
+with col_am:
+    st.markdown("**Amharic words**")
+    common.html_table(a, {"rank": "#", "term": "Word", "meaning": "English meaning", "count": "Times used"},
+                      num=("rank",), bar="count", muted=("meaning",), tips={"count": used_help})
+with col_en:
+    st.markdown("**English words**")
+    common.html_table(e, {"rank": "#", "term": "Word", "count": "Times used"},
+                      num=("rank",), bar="count", tips={"count": used_help})
+common.info_cards([
+    ("Positive", "Thanks and praise."),
+    ("Neutral", "Products and practical matters: Wi-Fi, telebirr, packages, accounts."),
+    ("Negative", "Accusations and politics; in English also religious words, a sign that some off-topic "
+                 "arguments passed the relevance filter."),
+], numbered=False)
 
-# 4. Aspects ----------------------------------------------------------------- #
-st.header("4. Which aspects of Ethio Telecom does each cluster talk about?")
+# --------------------------------------------------------------------------- #
+# 4. Aspects
+# --------------------------------------------------------------------------- #
 asp = common.table("aspects_by_cluster")
 no_aspect = asp[asp["aspect"].str.startswith("(")]
 asp = asp[~asp["aspect"].str.startswith("(")].copy()
-st.markdown(
-    f"Each comment is searched for the keywords of {len(asp)} aspect groups. A comment can mention several "
-    "aspects, so the shares do not add up to 100%. Each bar is the share of the cluster's comments that "
-    "mention the aspect. This is a rough keyword count, not a classifier. The black "
-    "tick shows the share among **all** comments, for comparison."
+common.section(
+    f"Which aspects of {INSTITUTE} does each cluster talk about?",
+    f"Keyword search for {len(asp)} aspect groups. A comment can mention several aspects. "
+    "The dark tick is the share among all comments.",
 )
 rows = []
 for c in CLUSTERS:
@@ -306,7 +316,7 @@ asp_bars = (
     .encode(
         y=alt.Y("aspect:N", sort=aspect_order, title=None),
         yOffset=alt.YOffset("Cluster:N", sort=CLUSTER_LABELS),
-        x=alt.X("percent:Q", title="Comments mentioning the aspect (%)"),
+        x=alt.X("percent:Q", title="Comments mentioning it (%)"),
         color=common.sentiment_color(title="Cluster"),
         tooltip=[alt.Tooltip("aspect:N", title="Aspect"), alt.Tooltip("Cluster:N"),
                  alt.Tooltip("percent:Q", title="Percent", format=".2f"),
@@ -323,126 +333,113 @@ asp_all = (
                  alt.Tooltip("all_percent:Q", title="All comments (%)", format=".2f")],
     )
 )
-common.show_chart((asp_bars + asp_all).properties(height=bar_height(len(aspect_order) * len(CLUSTERS), per_row=16)))
+common.show_chart((asp_bars + asp_all).properties(
+    title="Aspects mentioned per cluster", height=bar_height(len(aspect_order), per_row=16 * len(CLUSTERS))))
 if not no_aspect.empty:
-    st.caption(f"{no_aspect['all_percent'].iloc[0]:.1f}% of all comments contain none of the aspect keywords.")
+    st.caption(f"{no_aspect['all_percent'].iloc[0]:.1f}% of all comments contain none of the aspect keywords. "
+               "This is a rough keyword count, not a classifier.")
 
+aspect_cards = []
+for s in common.SENTIMENT_ORDER:
+    c = next((k for k in CLUSTERS if NAMES[k] == s), None)
+    if c is None:
+        continue
+    col = f"cluster_{c}_{s}_percent"
+    r = asp.loc[(asp[col] - asp["all_percent"]).idxmax()]
+    aspect_cards.append((
+        f"{s.capitalize()}: {r['aspect']}",
+        "The aspect this cluster mentions most above average.",
+        [("This cluster", f"{r[col]:.1f}%"), ("All comments", f"{r['all_percent']:.1f}%")],
+    ))
+common.info_cards(aspect_cards, numbered=False)
 
-def _aspect_extreme(sent: str) -> str:
-    c = next(k for k in CLUSTERS if NAMES[k] == sent)
-    col = f"cluster_{c}_{sent}_percent"
-    lift = asp[col] - asp["all_percent"]
-    r = asp.loc[lift.idxmax()]
-    return (f"the **{sent}** cluster mentions **{r['aspect']}** most above average "
-            f"({r[col]:.1f}% versus {r['all_percent']:.1f}% of all comments)")
-
-
-st.markdown("Compared with all comments, " + "; ".join(_aspect_extreme(s) for s in common.SENTIMENT_ORDER
-                                                     if s in NAMES.values()) + ".")
-
-# 5. Sentiment by group ------------------------------------------------------- #
-st.header("5. Where do the positive and negative comments come from?")
-st.markdown(
-    f"These charts use the {MAIN_LABEL} cluster name of every clustered comment (not the hand labels). "
-    "Because many complaints sit in the neutral cluster, the negative shares are too low and the neutral "
-    "shares too high. **Compare the groups with each other** rather than reading the exact percentages."
+# --------------------------------------------------------------------------- #
+# 5. Sentiment by group
+# --------------------------------------------------------------------------- #
+common.section(
+    "Where do the positive and negative comments come from?",
+    f"Each comment's {MAIN_LABEL} cluster name (not our hand labels). Many complaints sit in the neutral "
+    "cluster, so **compare the groups with each other** rather than reading exact percentages.",
 )
-t_src, t_topic, t_month, t_lang = st.tabs(["Source type", "Video topic", "Month", "Language"])
-with t_src:
+group_view = common.view_switch(["Source type", "Video topic", "Month", "Language"], key="clusters_group_view",
+                                label="Group comments by")
+if group_view == "Source type":
     src_t = common.table("sentiment_by_source_type").copy()
-    common.show_chart(stacked_sentiment_chart(src_t, "source_type", "Source type"))
-    st.caption("**official** = the institute's own channels; **media** = known Ethiopian media houses; "
-               "**other** = channels found by YouTube search. Tap or hover a bar to see the number of comments.")
-    st.caption("Comments under the institute's own videos are the most positive; media videos attract the "
-               "highest negative share. The breakdown by single channel is in the report (Table 25) and is not "
-               "shown here.")
-with t_topic:
+    common.show_chart(stacked_sentiment_chart(src_t, "source_type", "Source type", "Sentiment by source type"))
+    st.caption("**official** = the institute's own channels · **media** = Ethiopian media houses · "
+               "**other** = channels found by search. Own channels are the most positive; media videos draw "
+               "the highest negative share. Single channels are not shown.")
+elif group_view == "Video topic":
     top_t = common.table("sentiment_by_topic").sort_values("comments", ascending=False)
-    common.show_chart(stacked_sentiment_chart(top_t, "topic", "Video topic"))
-    st.caption("The topic comes from the video title (or the YouTube category if no keyword matches). "
-               "Topics with only a few comments are too small for conclusions.")
-with t_month:
+    common.show_chart(stacked_sentiment_chart(top_t, "topic", "Video topic", "Sentiment by video topic"))
+    st.caption("Topic comes from the video title (or YouTube category). Topics with few comments are too "
+               "small for conclusions.")
+elif group_view == "Month":
     min_month = int(SETTINGS["min_comments_per_month"])
     mon = common.table("sentiment_by_month")
     mon_kept = mon[mon["comments"] >= min_month].sort_values("month")
-    common.show_chart(stacked_sentiment_chart(mon_kept, "month", "Month", sort=None))
-    st.caption(
-        f"Only months with at least {min_month} comments are shown ({len(mon_kept)} of {len(mon)} months). "
-        "A few videos dominate each month, so a change over time may reflect which videos were collected "
-        "(for example a prize draw or a price change) rather than a general change of opinion."
-    )
-with t_lang:
+    common.show_chart(stacked_sentiment_chart(mon_kept, "month", "Month", "Sentiment by month", sort=None))
+    st.caption(f"Months with at least {min_month} comments ({len(mon_kept)} of {len(mon)}). A few videos "
+               "dominate each month, so changes may reflect which videos were collected rather than opinion.")
+else:
     lang = common.table("sentiment_by_language").copy()
     lang["language"] = lang["language"].map(lambda l: common.LANGUAGE_LABELS.get(l, l))
-    common.show_chart(stacked_sentiment_chart(lang, "language", "Language"))
-    common.explain("embedding")
+    common.show_chart(stacked_sentiment_chart(lang, "language", "Language", "Sentiment by language"))
     st.caption("Language was removed from the embeddings by centring, so this difference comes from the "
-               "sentiment indicators. It may be a real difference between the writers, or the word list may "
-               "cover the two languages differently; the data cannot tell these apart.")
-    common.explain("centring")
+               "indicator words: either a real difference between writers or uneven word-list coverage.")
 
-# 6. Association tests -------------------------------------------------------- #
-st.header("6. Are these differences real?")
-st.markdown(
-    "A **chi-square test** checks whether the sentiment shares differ between the groups more than chance "
-    "would allow; a small **p-value** (below 0.05) means the difference is unlikely to be chance. With "
-    "thousands of comments almost any difference is 'significant', so we also report **Cramér's V**, which "
-    "says how *strong* the link is."
-)
-common.explain("cramers_v")
+# --------------------------------------------------------------------------- #
+# 6. Association tests
+# --------------------------------------------------------------------------- #
 assoc = common.table("association_tests").copy()
 var_names = {"source": "Source channel (small channels pooled)", "source_type": "Source type",
              "topic": "Video topic", "month": "Month of the comment", "language": "Language"}
-assoc_show = pd.DataFrame({
-    "Compared with": assoc["by"].map(lambda b: var_names.get(b, b)),
-    "Chi-square": assoc["chi2"],
-    "Degrees of freedom": assoc["dof"].astype(int),
-    "p-value": assoc["p_value"].map(p_value_text),
-    "Cramér's V": assoc["cramers_v"],
-})
-st.dataframe(assoc_show, hide_index=True, width="stretch", column_config={
-    "Chi-square": st.column_config.NumberColumn(format="%.1f"),
-    "Degrees of freedom": st.column_config.NumberColumn(
-        help="Number of independent comparisons in the test (more groups = more degrees of freedom)."),
-    "Cramér's V": st.column_config.ProgressColumn(format="%.4f", min_value=0.0, max_value=1.0,
-                                                  help=common.GLOSSARY["cramers_v"]),
-})
 v_min, v_max = float(assoc["cramers_v"].min()), float(assoc["cramers_v"].max())
-all_sig = bool((assoc["p_value"] < 0.05).all())
-strongest = var_names.get(assoc.loc[assoc["cramers_v"].idxmax(), "by"], "")
+n_sig = int((assoc["p_value"] < 0.05).sum())
 n_tests = len(assoc)
-plain = (f"**In plain words:** all {n_tests} differences are real (p-values far below 0.05), " if all_sig
-         else "**In plain words:** not every difference passes the test; ")
-plain += f"but they are weak to moderate (Cramér's V between {v_min:.2f} and {v_max:.2f})."
-if strongest.startswith("Month"):
-    plain += (" The strongest link is with the month, but this must be read with care because many months "
-              "have only a few comments and a few videos dominate each month.")
-elif strongest:
-    plain += f" The strongest link is with the {strongest.lower()}."
-st.markdown(plain)
+strongest_by = assoc.loc[assoc["cramers_v"].idxmax(), "by"]
+strongest = var_names.get(strongest_by, str(strongest_by))
+short_names = {"source": "Channel", "source_type": "Source type", "topic": "Topic", "month": "Month",
+               "language": "Language"}
 
-# 7. Optional: cohesion and centre distances ---------------------------------- #
-st.header("7. How tight and how far apart are the clusters?")
-coh = common.table("cluster_cohesion").copy()
-coh["Cluster"] = coh["cluster"].map(lambda c: cluster_label(int(c)))
-coh["order"] = coh["cluster"].map(lambda c: SENT_RANK.get(NAMES.get(int(c), ""), 99))
-coh = coh.sort_values("order")
-st.dataframe(
-    coh[["Cluster", "mean_distance_to_own_centre", "mean_silhouette", "share_negative_silhouette"]].rename(columns={
-        "mean_distance_to_own_centre": "Average distance to own centre",
-        "mean_silhouette": "Average silhouette",
-        "share_negative_silhouette": "Share with negative silhouette"}),
-    hide_index=True, width="stretch",
-    column_config={
-        "Average distance to own centre": st.column_config.NumberColumn(
-            format="%.4f", help="Smaller = the comments of the cluster lie closer together."),
-        "Average silhouette": st.column_config.NumberColumn(format="%.4f", help=common.GLOSSARY["silhouette"]),
-        "Share with negative silhouette": st.column_config.NumberColumn(
-            format="percent", help="Comments that are closer to another cluster than to their own."),
-    },
+common.section(
+    "Are these differences real?",
+    "A chi-square test checks whether the shares differ more than chance; Cramér's V says how strong the link is.",
 )
-common.explain("silhouette")
+common.kpi_cards([
+    ("Significant tests", f"{n_sig} of {n_tests}", "p-value below 0.05",
+     "p-value: the chance of a difference this large if there were no real link."),
+    ("Cramér's V range", f"{v_min:.2f}–{v_max:.2f}", "0 = no link, 1 = complete", common.GLOSSARY["cramers_v"]),
+    ("Strongest link", short_names.get(strongest_by, strongest), f"Cramér's V {assoc['cramers_v'].max():.2f}",
+     common.GLOSSARY["cramers_v"]),
+])
+assoc_show = pd.DataFrame({
+    "by": assoc["by"].map(lambda b: var_names.get(b, b)),
+    "chi2": assoc["chi2"].map(lambda x: f"{x:,.1f}"),
+    "dof": assoc["dof"].astype(int),
+    "p": assoc["p_value"].map(p_value_text),
+    "v": assoc["cramers_v"],
+})
+common.html_table(
+    assoc_show, {"by": "Compared with", "chi2": "Chi-square", "dof": "df", "p": "p-value", "v": "Cramér's V"},
+    num=("chi2", "dof", "p"), bar="v", formats={"v": lambda x: f"{x:.3f}"},
+    tips={"dof": "Degrees of freedom: number of independent comparisons in the test (more groups = more).",
+          "p": "The chance of a difference this large if there were no real link.",
+          "v": common.GLOSSARY["cramers_v"]},
+)
+plain = (f"All {n_tests} differences are real (p-values far below 0.05), " if n_sig == n_tests
+         else f"{n_sig} of {n_tests} differences pass the test, ")
+plain += f"but they are weak to moderate (Cramér's V {v_min:.2f} to {v_max:.2f})."
+if str(strongest_by) == "month":
+    plain += (" The strongest link is with the month, but many months have few comments and a few videos "
+              "dominate each month, so read it with care.")
+else:
+    plain += f" The strongest link is with the {strongest.lower()}."
+common.callout(plain, kind="info", title="In plain words")
 
+# --------------------------------------------------------------------------- #
+# 7. Cohesion and centre distances
+# --------------------------------------------------------------------------- #
 dist = common.table("centre_distances").set_index("index")
 pairs = []
 for i, a in enumerate(CLUSTERS):
@@ -451,22 +448,58 @@ for i, a in enumerate(CLUSTERS):
 pairs.sort()
 (d_lo, a_lo, b_lo), (d_hi, a_hi, b_hi) = pairs[0], pairs[-1]
 overall_sil = common.metric_row(MAIN)["silhouette"]
-st.markdown(
-    f"- Closest centres: **{NAMES[a_lo]}** and **{NAMES[b_lo]}** (distance {common.fmt_num(d_lo)}); "
-    f"farthest apart: **{NAMES[a_hi]}** and **{NAMES[b_hi]}** ({common.fmt_num(d_hi)}). This order makes "
-    "sense for sentiment.\n"
-    f"- The overall silhouette of {MAIN_LABEL} is {common.fmt_num(overall_sil)}: the clusters overlap and are "
-    "not well-separated 'clouds', but by this geometric measure almost no comment is closer to another "
-    "cluster than to its own. This says nothing about whether the sentiment is right: the hand labels show "
-    "many complaints in the neutral cluster (see Results)."
+
+common.section("How tight and how far apart are the clusters?",
+               "Geometry of the clusters in the feature space; this says nothing about whether the sentiment is right.")
+common.kpi_cards([
+    ("Overall silhouette", common.fmt_num(overall_sil, 3), "-1 to 1, higher = better separated",
+     common.GLOSSARY["silhouette"]),
+    ("Closest centres", f"{NAMES[a_lo].capitalize()} · {NAMES[b_lo].capitalize()}",
+     f"distance {common.fmt_num(d_lo, 3)}", "Euclidean distance between the cluster centres."),
+    ("Farthest apart", f"{NAMES[a_hi].capitalize()} · {NAMES[b_hi].capitalize()}",
+     f"distance {common.fmt_num(d_hi, 3)}", "Euclidean distance between the cluster centres."),
+])
+common.callout(
+    "The clusters overlap rather than forming separate clouds, but almost no comment is closer to another "
+    "cluster than to its own, and the order of the centres makes sense for sentiment. Our hand labels still "
+    "show many complaints in the neutral cluster (see Results).",
+    kind="note",
 )
-with st.expander("Distance between the cluster centres"):
+coh = common.table("cluster_cohesion").copy()
+coh["Cluster"] = coh["cluster"].map(lambda c: cluster_label(int(c)))
+coh["order"] = coh["cluster"].map(lambda c: SENT_RANK.get(NAMES.get(int(c), ""), 99))
+coh = coh.sort_values("order")
+common.html_table(
+    coh.assign(neg=coh["share_negative_silhouette"].map(lambda x: common.fmt_pct(x, 1))),
+    {"Cluster": "Cluster", "mean_distance_to_own_centre": "Avg. distance to own centre",
+     "mean_silhouette": "Avg. silhouette", "neg": "Negative silhouette"},
+    num=("mean_distance_to_own_centre", "mean_silhouette", "neg"),
+    formats={"mean_distance_to_own_centre": lambda x: common.fmt_num(x, 3),
+             "mean_silhouette": lambda x: common.fmt_num(x, 3)},
+    tips={"mean_distance_to_own_centre": "Smaller = the comments of the cluster lie closer together.",
+          "mean_silhouette": common.GLOSSARY["silhouette"],
+          "neg": "Share of comments that are closer to another cluster than to their own."},
+)
+with st.expander("Distance between the cluster centres", icon=":material/straighten:"):
     dist_show = dist.loc[[f"cluster_{c}" for c in CLUSTERS], [f"cluster_{c}" for c in CLUSTERS]]
     dist_show.index = CLUSTER_LABELS
     dist_show.columns = CLUSTER_LABELS
     st.dataframe(dist_show, width="stretch", column_config={c: st.column_config.NumberColumn(format="%.4f")
                                                             for c in CLUSTER_LABELS})
-    st.caption(f"Euclidean distance between the cluster centres in the {int(SETTINGS['pca_components']) + 2}-number feature space "
+    st.caption(f"Euclidean distance in the {int(SETTINGS['pca_components']) + 2}-number feature space "
                "(larger = more different).")
+
+common.terms_expander(
+    ["kmeans", "kmedoids", "agglomerative", "ari", "indicator", "embedding", "centring", "silhouette", "cramers_v"],
+    extra=[
+        ("Net score", "share of a cluster's comments with more positive indicators minus the share with more "
+                      "negative ones."),
+        ("Class-based TF-IDF", "ranks a word high if it is frequent in one cluster and rare in the others."),
+        ("Stemming and stop words", "word endings are removed so forms of a word count together, and very "
+                                    "common words such as 'the' or 'and' are dropped."),
+        ("Chi-square test and p-value", "checks whether shares differ between groups more than chance; "
+                                        "p below 0.05 means the difference is unlikely to be chance."),
+    ],
+)
 
 common.page_footer()

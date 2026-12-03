@@ -13,7 +13,8 @@ import streamlit as st
 
 import common
 
-st.set_page_config(page_title="Ethio Telecom sentiment clustering", page_icon="📶", layout="wide")
+st.set_page_config(page_title="Ethio Telecom sentiment clustering", page_icon="📶", layout="wide",
+                   initial_sidebar_state="collapsed")
 common.setup_page()
 
 pages = [
