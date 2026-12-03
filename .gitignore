@@ -19,6 +19,7 @@ reports/*.docx
 reports/*.pptx
 reports/*.pdf
 reports/_backup/
+reports/*.html
 
 # Python and Jupyter cache files
 __pycache__/

@@ -50,7 +50,22 @@ CODE_ITEMS = [
     "src", "notebooks", "tests", "resources", "config.yaml", "run_pipeline.py",
     "requirements.txt", "requirements-frozen.txt", "README.md", ".env.example",
 ]
-REPORT_SUFFIXES = {".pdf", ".docx", ".pptx", ".odt", ".odp"}
+# .html = the saved notebook run (main_pipeline_run.html), which shows real comments,
+# so it is git-ignored and goes only into the zip.
+REPORT_SUFFIXES = {".pdf", ".docx", ".pptx", ".odt", ".odp", ".html"}
+HOW_TO_RUN = [
+    "## How to re-run the analysis from this package (no API key needed)",
+    "",
+    "1. `cd code` and `pip install -r requirements-frozen.txt` (exact versions; Python 3.14).",
+    "2. Copy `dataset/comments_raw.csv` to `code/data/raw/`, and `dataset/annotation_sample.csv` and",
+    "   `dataset/relevance_check.csv` to `code/data/annotation/`.",
+    "3. `python run_pipeline.py --from clean --to visualize` (about 8 minutes on a laptop CPU), or run",
+    "   all cells of `notebooks/main_pipeline.ipynb`. A saved run with all outputs is in",
+    "   `report/main_pipeline_run.html` / `.pdf`.",
+    "",
+    "The new tables equal `tables/` except the running times. Details: `code/README.md`, section 1.",
+    "",
+]
 
 
 def build_dataset(cfg: dict[str, Any]) -> pd.DataFrame:
@@ -140,10 +155,14 @@ def readiness_checks(cfg: dict[str, Any], dataset: pd.DataFrame, raw: pd.DataFra
     return checks
 
 
+# The presentation app (app/, README section 8) is not part of the package,
+# so its tests are left out too (they would fail without app/).
+EXCLUDE_PATTERNS = ("__pycache__", "*.pyc", ".ipynb_checkpoints", "test_app_*.py")
+
+
 def _copy_tree(src: Path, dst: Path) -> None:
     if src.is_dir():
-        shutil.copytree(src, dst, dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".ipynb_checkpoints"))
+        shutil.copytree(src, dst, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*EXCLUDE_PATTERNS))
     elif src.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dst)
@@ -177,7 +196,8 @@ def export_submission(cfg: dict[str, Any], out_dir: str | Path | None = None) ->
             _copy_tree(p, out / "report" / p.name)
 
     checks = readiness_checks(cfg, dataset, raw)
-    lines = [f"# Submission readiness ({utc_now()})", "", "| | Requirement | Detail |", "|---|---|---|"]
+    lines = [f"# Submission readiness ({utc_now()})", "", *HOW_TO_RUN,
+             "## Checks against the assignment", "", "| | Requirement | Detail |", "|---|---|---|"]
     lines += [f"| {'OK' if c['ok'] else 'TODO'} | {c['requirement']} | {c['detail']} |" for c in checks]
     lines += ["", "Not checked automatically: the report discusses sarcasm, mixed sentiment, multilingual and",
               "context-dependent comments; the cluster -> sentiment mapping was confirmed by reading the comments."]
