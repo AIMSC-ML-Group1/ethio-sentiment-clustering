@@ -217,7 +217,18 @@ ethio-sentiment-clustering/
 │   ├── stopwords_am.txt, stopwords_en.txt, stopwords_om.txt, stem_exceptions.txt
 │   ├── sentiment_lexicon.csv, emoji_polarity.csv
 │   └── fonts/                Ethiopic font for figures (open licence)
-├── tests/                    offline tests (fake API, invented comments, real keyword rules)
+├── tests/                    offline tests (fake API, invented comments, real keyword rules, app checks)
+├── app/                      the presentation app (section 8)
+│   ├── streamlit_app.py      entry point: navigation between the six pages
+│   ├── common.py             shared helpers: tables, colours, glossary, number formats
+│   ├── inference.py          places one typed comment in the final K-Means clusters
+│   ├── views/                the six pages
+│   ├── data/                 aggregate result tables + app_settings.json (no comments, no IDs)
+│   └── artifacts/            inference.npz / inference.json (numbers only)
+├── scripts/
+│   ├── build_app_data.py     copies the allowed aggregate tables into app/data
+│   └── export_app_artifacts.py  exports and verifies the numbers app/inference.py needs
+├── .streamlit/config.toml    the app's colour theme
 ├── reports/
 │   ├── report_outline.md, presentation_outline.md
 │   ├── data_collection.md    created by the notebook (deliverable 2)
@@ -457,6 +468,8 @@ Tested offline (`tests/`):
   sources and figure 14;
 - the real `institute` patterns of `config.yaml` on hand-made examples
   (for example ቴሌቪዥን "television" and ቴሌግራም must not count as ቴሌ);
+- the presentation app (section 8): privacy scan, headline numbers against
+  the report, and the inference path (see "Tests" there);
 - earlier: the notebook from top to bottom with the TF-IDF variant, and
   running time and memory with 9,000 rows.
 
@@ -489,3 +502,148 @@ downloaded again, so a trial with a lower limit would leave those videos
 short in the real run. Deleting `data/raw/by_video/` starts the collection
 from scratch (and deleting `data/raw/search_results.json` pays for the
 searches again).
+
+---
+
+## 8. Presentation app (Streamlit)
+
+A small web app that presents the project to the examiners and to
+classmates, including people who have not studied machine learning. It
+shows the results with interactive charts and lets a visitor type a
+comment and see which cluster it would join.
+
+Live app: (added after deployment)
+
+### What it shows
+
+| Page | Content |
+|---|---|
+| Overview | the question, the institute, the data in a few numbers, and the pipeline as a row of boxes |
+| Results | how well the three algorithms agree with the 300 hand-labelled comments (ARI, NMI, accuracy), the ablation, running time and scalability |
+| Clusters | what each K-Means cluster contains: sizes, sentiment indicators, top words (Amharic words with an English gloss), aspects, source types, languages and months |
+| Try a comment | type an Amharic or English comment: the app highlights the positive and negative indicator words and emojis it found and shows the nearest cluster and the distance to each centre |
+| Method & limitations | each pipeline step in plain words, the design decisions and what to be careful about (section 6) |
+| About | the course, the instructor, the team and where the code and data come from |
+
+Every result number on these pages is read at run time from `app/data` or
+`app/artifacts`; nothing is typed into the pages, so the app always shows
+the same numbers as the result tables and the report. Each ML term (ARI,
+silhouette ...) is explained in one line where it first appears. The
+example comments in the app are invented.
+
+### Run it on your computer
+
+From the project folder:
+
+```
+pip install -r app/requirements.txt
+streamlit run app/streamlit_app.py
+```
+
+(`python -m streamlit run app/streamlit_app.py` does the same if the
+`streamlit` command is not found.) The browser opens at
+`http://localhost:8501`. The **Try a comment** page loads the embedding
+model `intfloat/multilingual-e5-base` (about 1.1 GB, downloaded once on
+first use); the other pages need no model and no internet. No API key is
+needed.
+
+### Where its data comes from
+
+The app never reads `data/`, `reports/` or `config.yaml`. Two scripts,
+run from the project folder after the pipeline has finished, prepare
+everything it needs:
+
+1. **`python scripts/build_app_data.py`** copies the aggregate result
+   tables (counts, percentages, metrics, top-word lists) from
+   `reports/tables/` into `app/data/`. Only the tables on its allow-list
+   (`ALLOWED`) are copied, and each one is checked first: it must have no
+   column such as `text`, `comment_id`, `video_id`, `channel_id` or
+   `author`, and no YouTube comment ID in any cell. Some tables are
+   excluded on purpose (`EXCLUDED`):
+   - `representative_comments.csv`: real comment text;
+   - `relevance_summary.csv`: one row per channel, including many small
+     personal channels;
+   - `sentiment_by_source.csv`: channel names (the app shows the source
+     **type** instead: official / media / other);
+   - `stemming_groups.csv`: not needed;
+   - `top_terms.csv`: a mixed-script copy of the two top-word tables.
+
+   The script also writes `app/data/app_settings.json` (the few settings
+   from `config.yaml` that the app displays) and stops if `app/data` holds
+   a CSV that is not on the list. `app/data/term_glosses.csv` (English
+   glosses of the Amharic top words, report Table 18) is written by hand.
+2. **`python scripts/export_app_artifacts.py`** exports the numbers needed
+   to place a **new** comment in the final K-Means clusters. The pipeline
+   does not save its fitted PCA, so the script rebuilds every step of the
+   main feature variant from the saved pipeline files: the overall,
+   language and video means used for centring, the PCA projection (50
+   dimensions), the scale of the embedding block, the mean and spread
+   used to standardise the two sentiment indicators, and the three
+   K-Means centres. It then **verifies** that these numbers reproduce
+   `data/processed/features.npy` (largest difference about 4e-06, below
+   the 1e-05 tolerance) and that the nearest saved centre gives every
+   training comment its saved K-Means cluster. If any check fails, nothing
+   is saved. Output: `app/artifacts/inference.npz` (mean vectors,
+   projection, scales, centres) and `app/artifacts/inference.json`
+   (settings, cluster → sentiment mapping, check results). Numbers only,
+   no text and no IDs.
+
+**What the app cannot do: video centring.** In the pipeline each
+comment's embedding is centred by its language **and** by its video. A
+comment typed into the app has no video, so the app uses language
+centring only. The export script measures what this costs: it sends all
+4,290 training comments through the app's path and compares their nearest
+centre with their real K-Means cluster. **99.98 %** land in the same
+cluster (1 comment of 4,290 moves, a negative one), ARI **0.9996**.
+Amharic 99.97 %, English 100 %; 1,855 comments belong to a video group of
+20+ comments, and 99.95 % of them keep their cluster. These values are in
+`consistency` in `app/artifacts/inference.json` and the app reads them
+from there.
+
+**A note on the PCA.** For data of this size scikit-learn's PCA chooses
+the *randomized* SVD solver. With that solver the scores returned by
+`fit_transform` (which the pipeline used) are not exactly what
+`pca.transform` gives for the same rows. To reproduce the training
+features exactly, the export script solves an exact linear projection by
+least squares (`(x - pca mean) @ W` equals the training scores) and saves
+`W`. The standard `pca.transform` would differ from the training features
+by up to 0.024 (`verification.standard_transform_max_difference`) but
+would change the cluster of 0 comments
+(`verification.standard_transform_changed_clusters`).
+
+### Privacy
+
+- The app reads only `app/data` (aggregate tables) and `app/artifacts`
+  (numbers). It also uses the project's own code in `src/` and the word
+  lists in `resources/` to detect the language and count indicator words
+  of a typed comment. It never opens `data/` or any real comment.
+- No real comment, comment ID, video ID, channel ID or author name may
+  appear anywhere under `app/` or `tests/`. Example comments in the app
+  and the tests are invented.
+- What a visitor types is processed in memory and not saved.
+- `tests/test_app_privacy.py` checks this automatically (see below).
+
+### Tests
+
+```
+python -m pytest tests/test_app_privacy.py tests/test_app_numbers.py tests/test_app_inference.py
+```
+
+- `test_app_privacy.py`: no file under `app/` and no test file in `tests/`
+  contains a YouTube comment ID, a video ID from `data/raw`, a run of 8 or
+  more words from a real comment, or a whole short real comment (5-7 words,
+  written in at most two comments; stock phrases are not counted);
+  `.npz` files hold only numbers; `app/data` holds only allow-listed tables
+  and no text or ID columns. The checks against `data/raw` are skipped where
+  `data/` is absent (for example on the hosting server), so run this test
+  locally before every commit.
+- `test_app_numbers.py`: the headline numbers in `app/data` and
+  `app/artifacts/inference.json` equal the numbers in the final report.
+- `test_app_inference.py`: invented comments go through
+  `app/inference.py` (language, indicator words, a cluster); the highlighted
+  words give exactly the counts of `count_sentiment_words`; when `data/` is
+  present, the 4,290 training comments reproduce the consistency figure; and
+  the word lists in `resources/` are unchanged since the export.
+
+Like the other tests they run offline (pytest must be installed). Re-run
+both scripts and these tests whenever the pipeline results change.
