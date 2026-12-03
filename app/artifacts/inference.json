@@ -1,0 +1,62 @@
+{
+  "description": "Parameters to place a new comment in the final K-Means clusters. Numbers only.",
+  "embedding_model": "intfloat/multilingual-e5-base",
+  "text_prefix": "query: ",
+  "max_seq_length": 128,
+  "languages": [
+    "am",
+    "en"
+  ],
+  "min_group_size": 20,
+  "min_tokens": 1,
+  "resources_sha256": {
+    "sentiment_lexicon.csv": "623aaa28bb78d338d68b38beeab5fb2819ca5696f7717112122efd116ea42540",
+    "emoji_polarity.csv": "b43402d0b74b548a81fbb35733eb26fb211265182e505c3663b0772543ab8194",
+    "stopwords_am.txt": "49a0a73efa33480927048090326cce5dd51fe7e55022e8a3ead08498e17b5a96",
+    "stopwords_en.txt": "1650dd0d23aa23ab16483d2d441af3e262e82dadd28d71e17505cba316ace682",
+    "stopwords_om.txt": "66d2e525aa24f277db6678b0e9c6e79f2462f5f5b433dd515de42a9afc16200a",
+    "stem_exceptions.txt": "991269c08a26f8f45aa5afffdce3135e6b9b523520cc4030289710053762fea7"
+  },
+  "pca_components": 50,
+  "seed": 42,
+  "sentiment_weight": 0.5,
+  "sentiment_features": [
+    "positive",
+    "negative"
+  ],
+  "n_features": 52,
+  "n_training_comments": 4290,
+  "cluster_sentiment": {
+    "0": "positive",
+    "1": "negative",
+    "2": "neutral"
+  },
+  "verification": {
+    "reproduces_features_npy": true,
+    "atol": 1e-05,
+    "max_abs_difference": 4.2429539938021454e-06,
+    "indicator_count_mismatches": 0,
+    "pca_solver": "randomized",
+    "projection_note": "PCA scores are (x - pca_mean) @ projection, solved by least squares so that the training rows give exactly the randomized-SVD scores the pipeline used. The standard pca.transform differs by up to standard_transform_max_difference.",
+    "standard_transform_max_difference": 0.023971,
+    "standard_transform_changed_clusters": 0
+  },
+  "consistency": {
+    "method": "Training comments through the app path (language centring only, no video centring), nearest saved K-Means centre, compared with their real K-Means cluster.",
+    "n_comments": 4290,
+    "share_same_cluster": 0.9998,
+    "ari": 0.9996,
+    "share_same_by_cluster": {
+      "positive": 1.0,
+      "negative": 0.9982,
+      "neutral": 1.0
+    },
+    "share_same_by_language": {
+      "am": 0.9997,
+      "en": 1.0
+    },
+    "share_same_in_video_groups": 0.9995,
+    "share_same_outside_video_groups": 1.0,
+    "n_in_video_groups": 1855
+  }
+}
