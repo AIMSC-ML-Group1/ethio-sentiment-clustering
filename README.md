@@ -22,8 +22,7 @@ manually labelled sample.
 
 An earlier version of this project used comments about news stories from
 six media channels. That data does not follow the new rule; it was moved
-out of the project folder (`../archive/2026-11-30_media-channels_run/`)
-and is not used.
+out of the project folder and is neither used nor submitted.
 
 ## Team (AIMSC ML Group 1)
 
@@ -40,15 +39,18 @@ and is not used.
 | 1 | Dataset (CSV with source information) | `submission/dataset/comments_dataset.csv` (+ `comments_raw.csv`, `annotation_sample.csv`, `relevance_check.csv`) |
 | 2 | Data collection documentation | `reports/data_collection.md`, written by notebook step 10 (institute, channels, search queries, relevance rule) |
 | 3 | Source code | this repository (`src/`, `notebooks/main_pipeline.ipynb`, `run_pipeline.py`) |
-| 4 | Analysis report | `reports/report_outline.md` → save the final report in `reports/` |
-| 5 | Presentation and demo | `reports/presentation_outline.md` → save the slides in `reports/`; demo = the notebook |
+| 4 | Analysis report | `reports/Ethio_Telecom_Sentiment_Report.pdf` (+ `.docx`); in the zip: `submission/report/` |
+| 5 | Presentation and demo | `reports/Ethio_Telecom_Sentiment_Presentation.pptx`; demo = the notebook (a saved run with all outputs: `submission/report/main_pipeline_run.html` and `.pdf`) |
 
 The last notebook cell (or `python run_pipeline.py --export-only`) collects
 all of this into `submission.zip` and writes `submission/READINESS.md`, a
 checklist of the assignment's requirements marked OK or TODO (including
 "All comments are about one institute", "At least 5,000 clean comments
 about the institute" and "Relevance filter checked by hand"). The
-collected data is **not** in this repository (see section 6).
+collected data is **not** in this git repository (see section 6), but it
+**is** in `submission.zip` (folder `dataset/`), so the results can be
+re-computed from the zip without an API key (section 1, "Run from
+submission.zip").
 
 **Final numbers** (collection of 2026-12-02; from `submission/READINESS.md`,
 `reports/tables/cleaning_report.csv` and `reports/data_collection.md`):
@@ -131,6 +133,43 @@ python tests/test_lexicon.py             # sentiment word matching (false hits f
 Each must print `... TESTS PASSED` (or, if pytest is installed, run them all with `python -m pytest tests`).
 The invented comments exist only inside a temporary folder that is deleted
 afterwards. **Never submit them as data.**
+
+### Run from submission.zip (no API key, no internet after installing)
+
+The zip contains the collected data, so an examiner can recompute every
+table and figure. From the unzipped `submission/code/` folder:
+
+```
+pip install -r requirements-frozen.txt     # exact versions of the final run (Python 3.14);
+                                           # requirements.txt also works, with newer versions
+```
+
+Then copy the data where the code expects it and run. Windows:
+
+```
+mkdir data\raw data\annotation
+copy ..\dataset\comments_raw.csv data\raw\
+copy ..\dataset\annotation_sample.csv data\annotation\
+copy ..\dataset\relevance_check.csv data\annotation\
+python run_pipeline.py --from clean --to visualize
+```
+
+macOS / Linux / Colab:
+
+```
+mkdir -p data/raw data/annotation
+cp ../dataset/comments_raw.csv data/raw/
+cp ../dataset/annotation_sample.csv ../dataset/relevance_check.csv data/annotation/
+python run_pipeline.py --from clean --to visualize
+```
+
+The embedding model (about 1.1 GB) is downloaded on the first run. On a
+laptop CPU the whole run takes about 8 minutes, 6 of them for the
+embeddings. The new `reports/tables/*.csv` are identical to
+`submission/tables/` (seed 42), except the running times in `timing.csv`,
+`scalability.csv` and the `seconds` column of `metrics.csv`. Or open
+`notebooks/main_pipeline.ipynb` and run all cells (keep
+`RUN_COLLECTION = False`).
 
 ---
 
@@ -513,6 +552,10 @@ shows the results with interactive charts and lets a visitor type a
 comment and see which cluster it would join.
 
 Live app: (added after deployment)
+
+The app lives in the git repository only. It is **not** part of
+`submission.zip`, which holds the assignment deliverables (its files
+`app/`, `scripts/` and `tests/test_app_*.py` are left out of the package).
 
 ### What it shows
 
