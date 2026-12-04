@@ -273,7 +273,7 @@ other channels 15.3 % / 16.6 %. The association is clear but weak
    scalable.
 2. **Centring was necessary.** Without it the clusters follow language.
 3. **The sentiment structure comes from the indicator features.** The
-   clusters are essentially "positive word", "negative word" and "no
+   clusters are in practice "positive word", "negative word" and "no
    indicator".
 4. **Agreement with human sentiment is weak.** The negative cluster is
    precise (29 of its 37 labelled comments are negative), but most negative

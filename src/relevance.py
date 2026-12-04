@@ -1,8 +1,8 @@
 """Is a comment (or a video title) about the institute?
 
-The instructor's rule: all comments must come from ONE institute (here:
-Ethio Telecom) and must be about the institute itself - its network,
-prices, telebirr, customer service, management - NOT about the content of
+The one-institute rule: all comments must come from ONE institute (here:
+Ethio Telecom) and must be about the institute itself (its network,
+prices, telebirr, customer service, management), NOT about the content of
 the video (a song in an advert, the news story, a prize draw).
 
 Takes in : the ``institute`` section of config.yaml (three lists of patterns:

@@ -409,7 +409,7 @@ common.section(
 common.kpi_cards([
     ("Significant tests", f"{n_sig} of {n_tests}", "p-value below 0.05",
      "p-value: the chance of a difference this large if there were no real link."),
-    ("Cramér's V range", f"{v_min:.2f}–{v_max:.2f}", "0 = no link, 1 = complete", common.GLOSSARY["cramers_v"]),
+    ("Cramér's V range", f"{v_min:.2f} to {v_max:.2f}", "0 = no link, 1 = complete", common.GLOSSARY["cramers_v"]),
     ("Strongest link", short_names.get(strongest_by, strongest), f"Cramér's V {assoc['cramers_v'].max():.2f}",
      common.GLOSSARY["cramers_v"]),
 ])

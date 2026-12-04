@@ -18,7 +18,7 @@ Both ignore cluster names, so they do not depend on the sentiment mapping.
 ARI and NMI are computed twice: on ALL sentiment-labelled comments (the main
 result) and on the labelled comments you marked as about the institute
 (``ari_about`` / ``nmi_about``). The second pair shows the result on the
-data the instructor asked for, without the comments that passed the keyword
+data the project is about, without the comments that passed the keyword
 filter by mistake.
 
 Checking the relevance filter (rule 6 of the cleaning)

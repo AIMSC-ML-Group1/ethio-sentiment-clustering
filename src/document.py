@@ -7,7 +7,7 @@ Saves    : reports/data_collection.md - a text file you can paste into the
 
 Design notes
 ------------
-* The instructor's rule (one institute, comments about the institute
+* The one-institute rule (one institute, comments about the institute
   itself) is explained first, because it decides everything after it:
   which videos were downloaded and which comments were kept.
 * Videos were found in two ways (configured channels and YouTube search).
@@ -55,11 +55,11 @@ def _type_order(source_type: str) -> int:
 
 
 def _institute_section(log: dict[str, Any], cfg: dict[str, Any]) -> list[str]:
-    """Section: which institute, and the instructor's rule."""
+    """Section: which institute, and the one-institute rule."""
     name = log.get("institute") or (cfg.get("institute") or {}).get("name") or "(not set)"
-    return ["## 2. The institute and the instructor's rule", "",
+    return ["## 2. The institute and the one-institute rule", "",
             f"- **Institute:** {name}",
-            "- **Rule (Dr Fantahun):** all comments come from ONE institute and must be about the institute "
+            "- **Rule:** all comments come from ONE institute and must be about the institute "
             "itself (its services, prices, network, mobile money, staff and management), NOT about the content "
             "presented in the video (a song in an advert, a news story, a prize draw).",
             "- **Other dataset rules (unchanged):** at least 5,000 comments, from at least 3 different "

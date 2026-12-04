@@ -26,7 +26,7 @@ base = float(m["majority_baseline_accuracy"])
 agree = common.table("algorithm_agreement").set_index("algorithm")
 ari_km_ag = float(agree.loc["kmeans", "agglomerative"])
 kmed_pair = [float(agree.loc["kmeans", "kmedoids"]), float(agree.loc["kmedoids", "agglomerative"])]
-kmed_range = f"{common.fmt_num(min(kmed_pair), 3)}–{common.fmt_num(max(kmed_pair), 3)}"
+kmed_range = f"{common.fmt_num(min(kmed_pair), 3)} to {common.fmt_num(max(kmed_pair), 3)}"
 
 abl = common.table("ablation").set_index("variant")
 nmi_lang_raw = float(abl.loc["emb_raw", "nmi_with_language"])

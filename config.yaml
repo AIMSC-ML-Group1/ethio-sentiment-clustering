@@ -16,7 +16,7 @@ paths:                          # all paths are relative to this file's folder
   log_file: logs/pipeline.log
 
 # -----------------------------------------------------------------------------
-# The institute. Instructor's rule (Dr Fantahun): all comments must come from
+# The institute. Project rule: all comments must come from
 # ONE institute and must be about the institute itself, not about the content
 # of the video. Patterns are Python regular expressions, matched on
 # normalized lower-case text (ሐ/ኀ -> ሀ, ሠ -> ሰ, ዐ -> አ, ፀ -> ጸ). "\b" marks a

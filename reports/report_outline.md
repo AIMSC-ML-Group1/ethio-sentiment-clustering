@@ -9,7 +9,7 @@ lists the reasons and the rejected alternatives.
 - The task: group Ethiopian social media comments about ONE institute,
   Ethio Telecom, into Positive / Negative / Neutral without labelled
   training data.
-- The instructor's rule (quote it): all comments must come from one
+- The one-institute rule (quote it): all comments must come from one
   institute and be about the institute itself, not about the content of
   the videos. Why Ethio Telecom: one national operator that almost every
   Ethiopian uses (network, prices, telebirr), many public comments in
@@ -19,7 +19,7 @@ lists the reasons and the rejected alternatives.
 
 ## 2. Data collection (2 pages)
 - Platform and method: YouTube Data API v3; why not Facebook / Telegram.
-- The institute and the instructor's rule; the earlier news-channel data
+- The institute and the one-institute rule; the earlier news-channel data
   was dropped because its comments were about news stories.
 - How videos were found (README section 5, decision 1): official channels
   (every upload with at least one comment), media channels (only titles that name the institute),

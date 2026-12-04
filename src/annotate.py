@@ -14,7 +14,7 @@ Two modes
   keyword filter): two buttons, "About the institute" (yes) and "Not about
   it" (no). This measures how many good comments the filter threw away.
 
-Labelling rules (from the assignment text and the instructor's rule)
+Labelling rules (from the assignment text and the one-institute rule)
     Label the sentiment the comment expresses TOWARDS THE INSTITUTE (for
     us Ethio Telecom): its services, prices, network, telebirr, staff,
     management. Not the sentiment towards other things in the video.

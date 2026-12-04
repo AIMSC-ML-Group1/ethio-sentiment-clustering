@@ -26,7 +26,7 @@ Design decisions
   official channels.
 * Duplicates are found on a *comparison key* (lower case, no punctuation,
   no extra spaces), so "ጎበዝ!!" and "ጎበዝ" count as the same text.
-* Rule 6 keeps only comments about the institute (instructor's rule: the
+* Rule 6 keeps only comments about the institute (one-institute rule: the
   comments must be about the institute, not about the video content). The
   keyword rules are in config ``institute`` and src/relevance.py. It runs
   last, so its count is not mixed up with spam or duplicates, and the
@@ -190,7 +190,7 @@ def clean_comments(raw: pd.DataFrame, cfg: dict[str, Any], return_removed: bool 
         step = "5. duplicate text (whole dataset)"
     df = record(step, ~dup)
 
-    # 6. Not about the institute (instructor's rule). Off = keep everything.
+    # 6. Not about the institute (one-institute rule). Off = keep everything.
     removed = df.iloc[0:0].copy()
     matcher = build_matcher(cfg)
     if bool(c.get("about_institute", True)) and matcher.active:

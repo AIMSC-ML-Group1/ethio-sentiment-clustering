@@ -5,7 +5,7 @@ About 10-12 minutes of slides plus a 3-5 minute live demo.
 | # | Slide | Content | Visual |
 |---|---|---|---|
 | 1 | Title | Project title, your name, course | - |
-| 2 | Problem | Find Positive / Negative / Neutral groups in comments about Ethio Telecom without labels. The instructor's rule: one institute, comments about the institute itself. Why it is hard | 3 example comments (one per sentiment) |
+| 2 | Problem | Find Positive / Negative / Neutral groups in comments about Ethio Telecom without labels. The one-institute rule: one institute, comments about the institute itself. Why it is hard | 3 example comments (one per sentiment) |
 | 3 | Data | Why Ethio Telecom. Official channels (every upload with at least one comment) + media channels and YouTube search (only titles that name the institute). Number of comments, period, API method, no personal data | Source table grouped by source type (official / media / other) |
 | 4 | About the institute? | Keyword rule (name / service / address terms), why not a model, hand check: precision, missed share, estimated recall | `relevance_summary.csv`, `relevance_check.csv` |
 | 5 | Pipeline | The nine stages in one line each | Simple flow diagram |

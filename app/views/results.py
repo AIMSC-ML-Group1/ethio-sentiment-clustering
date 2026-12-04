@@ -167,7 +167,7 @@ if view == "Separation":
     common.info_cards([
         ("Practically a tie",
          f"{best_text} The three algorithms are equally well separated.",
-         [("Silhouette range", f"{common.fmt_num(sil_lo, 3)} – {common.fmt_num(sil_hi, 3)}")]),
+         [("Silhouette range", f"{common.fmt_num(sil_lo, 3)} to {common.fmt_num(sil_hi, 3)}")]),
         ("One continuous cloud",
          "The silhouette is low: the groups are regions of one cloud of comments, with many comments near a "
          "border. This is common for short social-media texts.",
@@ -252,8 +252,8 @@ if view == "Team labels":
             tie_text = f" {' and '.join(labels)} have exactly the same values."
     worst = metrics.loc[metrics["ari"].idxmin(), "algorithm_label"]
     common.callout(
-        f"ARI {common.fmt_num(lo_ari, 2)}–{common.fmt_num(hi_ari, 2)} and NMI "
-        f"{common.fmt_num(lo_nmi, 2)}–{common.fmt_num(hi_nmi, 2)}: the clusters agree with the labels only "
+        f"ARI {common.fmt_num(lo_ari, 2)} to {common.fmt_num(hi_ari, 2)} and NMI "
+        f"{common.fmt_num(lo_nmi, 2)} to {common.fmt_num(hi_nmi, 2)}: the clusters agree with the labels only "
         f"a little better than chance.{tie_text} {worst} is slightly lower, a difference of a few comments "
         "(no significance test was run). On the 'about the institute' subset the picture is the same.",
         kind="warn", title="Weak agreement",
@@ -480,7 +480,7 @@ if view == "Ablation":
     common.info_cards([
         ("Without centring, clusters follow the language",
          f"TF-IDF and raw embeddings split Amharic from English (NMI with language "
-         f"{min(lang_before):.2f}–{max(lang_before):.2f}), not positive from negative.",
+         f"{min(lang_before):.2f} to {max(lang_before):.2f}), not positive from negative.",
          [("Raw", common.fmt_num(_a("emb_raw", "nmi_with_language"), 3)),
           ("Centred", common.fmt_num(_a("emb_centered", "nmi_with_language"), 3)),
           ("Main", common.fmt_num(_a(MAIN_VARIANT, "nmi_with_language"), 3))]),
@@ -575,7 +575,7 @@ if view == "Time & scale":
         ("K-Means stays fast",
          f"Its cost grows only linearly with n (about n × k × d operations). At {common.fmt_int(n_max)} "
          f"comments it was {min(speedup):.0f} to {max(speedup):.0f} times faster than the other two.",
-         [("Range", f"{float(km_times.min()):.2f} – {float(km_times.max()):.2f} s")]),
+         [("Range", f"{float(km_times.min()):.2f} to {float(km_times.max()):.2f} s")]),
         ("Ready for more data",
          "For a much larger data set the code fits K-Medoids and Agglomerative on a random sample and assigns "
          "the rest to the nearest centre (the size limit was not reached here). Each size was timed once, "

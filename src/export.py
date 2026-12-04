@@ -101,7 +101,7 @@ def readiness_checks(cfg: dict[str, Any], dataset: pd.DataFrame, raw: pd.DataFra
     n_raw = 0 if raw is None else len(raw)
     add("At least 5,000 comments collected", n_raw >= 5000, f"{n_raw:,} raw, {len(dataset):,} after cleaning")
 
-    # Instructor's rule: all comments come from one institute and are about it.
+    # One-institute rule: all comments come from one institute and are about it.
     report_path = tables / "cleaning_report.csv"
     rule6 = pd.DataFrame()
     if report_path.exists():
