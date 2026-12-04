@@ -439,8 +439,8 @@ only in a temporary folder.
 
 ## 9. Presentation app
 
-A small Streamlit app presents the project to examiners and classmates,
-including people who have not studied machine learning.
+A Streamlit app presents the results and lets you try the model on a new
+comment.
 
 Live app: <https://ethio-sentiment-clustering-5k5s6vklcnatvvsr6js35t.streamlit.app/>
 
