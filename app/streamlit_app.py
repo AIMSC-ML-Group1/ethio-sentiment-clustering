@@ -9,9 +9,19 @@ The app reads only aggregate tables (app/data) and numeric parameters
 """
 from __future__ import annotations
 
+import importlib
+import os
+
 import streamlit as st
 
 import common
+
+# A running server keeps imported modules in memory. When a git pull updates
+# common.py, reload it so the pages never call helpers from an old copy.
+_mtime = os.path.getmtime(common.__file__)
+if getattr(common, "_LOADED_MTIME", None) != _mtime:
+    common = importlib.reload(common)
+    common._LOADED_MTIME = _mtime
 
 st.set_page_config(page_title="Ethio Telecom sentiment clustering", page_icon="📶", layout="wide",
                    initial_sidebar_state="collapsed")
