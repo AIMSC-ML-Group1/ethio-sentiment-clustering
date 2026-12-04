@@ -442,7 +442,7 @@ only in a temporary folder.
 A small Streamlit app presents the project to examiners and classmates,
 including people who have not studied machine learning.
 
-Live app: (added after deployment)
+Live app: <https://ethio-sentiment-clustering-5k5s6vklcnatvvsr6js35t.streamlit.app/>
 
 | Page | Content |
 |---|---|
